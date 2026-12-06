@@ -160,7 +160,7 @@ function formatDecimalDraft(raw) {
 }
 
 const PERIOD_ANSWERS = {
-  pendulum: 2.4,
+  pendulum: 1.2, // jeden kyv (z krajní polohy do druhé) = 1,2 s, animace alternate 1.2s
   heart: 0.85,
 };
 
