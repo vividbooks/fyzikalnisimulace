@@ -1779,7 +1779,48 @@ function syncMuEditorContent() {
   clearMuFeedback();
 }
 
+/**
+ * Režim úkolu (?ukol=koeficient): tři pevné dvojice materiálů po sobě
+ * (dřevěný hranol na kovu, kůži a dřevě). Volba materiálů je v úkolu zamčená.
+ */
+const MU_TASK_SURFACES = ["metal", "leather", "wood"];
+const muTask =
+  window.VBUkol && window.VBUkol.je("koeficient", true)
+    ? window.VBUkol.start({
+        sim: "treni",
+        ukol: "koeficient",
+        nazev: "Součinitel smykového tření",
+        polozky: MU_TASK_SURFACES.map((id) => ({
+          id,
+          nazev: `dřevo – ${SURFACE_VARIANTS[id].label.toLowerCase()}`,
+        })),
+        popisVysledku: () => "součinitelů určeno správně napoprvé",
+        prodlevaKonce: 1200,
+      })
+    : null;
+let muTaskAdvanceTimer = 0;
+
+function reportMuTask(correct, answer, expected) {
+  if (!muTask || !MU_TASK_SURFACES.includes(surfaceType)) return;
+  const current = surfaceType;
+  muTask.odpoved(current, { spravne: correct, odpoved: String(answer).trim(), spravna: expected });
+  if (!correct) return;
+  const next = MU_TASK_SURFACES[MU_TASK_SURFACES.indexOf(current) + 1];
+  if (!next) return;
+  window.clearTimeout(muTaskAdvanceTimer);
+  muTaskAdvanceTimer = window.setTimeout(() => selectSurfaceType(next), 1500);
+}
+
+function startMuTask() {
+  if (!muTask) return;
+  if (surfaceType !== MU_TASK_SURFACES[0]) selectSurfaceType(MU_TASK_SURFACES[0]);
+  muCloseBtn?.setAttribute("data-ukol-skryt", "");
+  setMuEditorOpen(true);
+}
+
 function setMuEditorOpen(open) {
+  // V úkolu zůstává zadávání součinitele otevřené (materiály volí úkol).
+  if (muTask && !open) return;
   muEditorOpen = open;
   if (muEditorToggleBtn) {
     muEditorToggleBtn.setAttribute("aria-pressed", String(open));
@@ -1841,7 +1882,9 @@ function verifyMuInput() {
   const correct = defaultMuKinetic();
   const roundedInput = Math.round(value * 100) / 100;
   const roundedCorrect = Math.round(correct * 100) / 100;
-  if (Math.abs(roundedInput - roundedCorrect) < 0.015) {
+  const muOk = Math.abs(roundedInput - roundedCorrect) < 0.015;
+  reportMuTask(muOk, muInputEl.value, String(roundedCorrect).replace(".", ","));
+  if (muOk) {
     showMuFeedback("Správně!", "success");
     return;
   }
@@ -1987,6 +2030,7 @@ async function init() {
   applyBeamMaterial();
   renderScene();
   requestAnimationFrame(animationLoop);
+  startMuTask();
 }
 
 init();
