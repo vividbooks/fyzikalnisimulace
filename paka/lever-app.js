@@ -156,6 +156,18 @@
     /** V odpovědních boxech vždy číslo menší než 11. */
     const QUIZ_ANSWER_MAX = 10;
 
+    /** Režim úkolu (?ukol=kviz): jen pět kvízových otázek, bez badatelské a závěrečné části. */
+    const leverTask =
+      window.VBUkol && window.VBUkol.je("kviz", true)
+        ? window.VBUkol.start({
+            sim: "paka",
+            ukol: "kviz",
+            nazev: "Rovnováha na páce",
+            polozky: QUIZ_TASK_COUNT,
+            popisVysledku: () => "otázek správně napoprvé",
+          })
+        : null;
+
     function generateQuizTask(quizIdx) {
       const forceAnswerCount = quizIdx === 0 ? 1 : null;
 
@@ -1216,6 +1228,12 @@
         applyQuizFixedSetup(task);
       }
 
+      useEffect(() => {
+        if (!leverTask) return;
+        setResearchTaskOpen(true);
+        enterQuizTask(0);
+      }, []);
+
       function applyQuizAnswerOnLever(task, answerCount, answerDistance) {
         const slotIdx = answerDistance - 1;
         setLeft(zeros());
@@ -1372,9 +1390,21 @@
         }
 
         applyQuizAnswerOnLever(task, answerCount, answerDistance);
-        setQuizBoxState(
-          isQuizAnswerCorrect(task, answerCount, answerDistance) ? "ok" : "err",
-        );
+        const answerOk = isQuizAnswerCorrect(task, answerCount, answerDistance);
+        setQuizBoxState(answerOk ? "ok" : "err");
+        if (leverTask) {
+          leverTask.odpoved(String(quizTaskIdx + 1), {
+            spravne: answerOk,
+            odpoved:
+              task.askMode === "distance"
+                ? `vzdálenost ${answerDistance}`
+                : `${answerCount} závaží`,
+            spravna:
+              task.askMode === "distance"
+                ? `vzdálenost ${task.correctDistance}`
+                : `${task.correctCount} závaží`,
+          });
+        }
       }
 
       function goToResearchSituation(idx) {
@@ -1595,14 +1625,15 @@
               </svg>
               Zpět</a>
             <h1 class="sim-subheader-title">Páka</h1>
-            <button
-              type="button"
-              class="research-task-btn"
-              aria-pressed=${researchTaskOpen ? "true" : "false"}
-              onClick=${toggleResearchTask}
-            >
-              Badatelský úkol
-            </button>
+            ${!leverTask &&
+              html`<button
+                type="button"
+                class="research-task-btn"
+                aria-pressed=${researchTaskOpen ? "true" : "false"}
+                onClick=${toggleResearchTask}
+              >
+                Badatelský úkol
+              </button>`}
           </header>
           ${researchTaskOpen &&
             html`<section
@@ -1613,9 +1644,14 @@
                 <div class="research-task-panel-header">
                   <div class="research-task-title-row">
                     <h2 class="research-task-panel-title" id="research-task-title">
-                      Badatelský úkol
+                      ${leverTask
+                        ? `Otázka ${quizTaskIdx + 1} z ${QUIZ_TASK_COUNT}`
+                        : "Badatelský úkol"}
                     </h2>
-                    <div class="research-task-title-nav">
+                    <div
+                      class="research-task-title-nav"
+                      style=${leverTask ? { display: "none" } : undefined}
+                    >
                       <button
                         type="button"
                         class="task-nav-arrow"
@@ -1636,14 +1672,15 @@
                       </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    class="research-task-close"
-                    aria-label="Zavřít úkol"
-                    onClick=${closeTaskPanel}
-                  >
-                    ×
-                  </button>
+                  ${!leverTask &&
+                    html`<button
+                      type="button"
+                      class="research-task-close"
+                      aria-label="Zavřít úkol"
+                      onClick=${closeTaskPanel}
+                    >
+                      ×
+                    </button>`}
                 </div>
                 <div class="research-task-body">
                   ${isFinalTask
@@ -1693,6 +1730,16 @@
                           >
                             Ověřit
                           </button>
+                          ${leverTask &&
+                            quizBoxState === "ok" &&
+                            quizTaskIdx < QUIZ_TASK_COUNT - 1 &&
+                            html`<button
+                              type="button"
+                              class="quiz-verify-btn"
+                              onClick=${() => enterQuizTask(quizTaskIdx + 1)}
+                            >
+                              Další otázka ›
+                            </button>`}
                         </div>
                       `
                     : html`<ol>
