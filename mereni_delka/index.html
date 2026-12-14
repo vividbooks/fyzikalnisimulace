@@ -2130,6 +2130,7 @@
 </div>
 
 <script src="lottie.min.js"></script>
+<script src="../shared/sim-ukol.js"></script>
 <script>
     (function () {
       var board = document.getElementById("board");
@@ -4201,7 +4202,48 @@
           } else {
             applyMeasClasses(inp, "meas-slot--wrong");
           }
+          reportMeasureTask(inp, st);
         }
+      }
+
+      /** Režim úkolu (?ukol=mereni): čtyři délky; každá nově zapsaná hodnota je jeden pokus. */
+      var measureTask =
+        window.VBUkol && window.VBUkol.je("mereni", true)
+          ? window.VBUkol.start({
+              sim: "mereni_delka",
+              ukol: "mereni",
+              nazev: "Změř délky pravítkem",
+              polozky: [
+                { id: "pencil", nazev: "Tužka" },
+                { id: "jar", nazev: "Výška skleničky" },
+                { id: "creditShort", nazev: "Karta – kratší rozměr" },
+                { id: "creditLong", nazev: "Karta – delší rozměr" },
+              ],
+              popisVysledku: function () {
+                return "délek změřeno správně napoprvé";
+              },
+            })
+          : null;
+      /** @type {Record<string, string>} */
+      var measureTaskLast = {};
+      if (measureTask) {
+        var measureTaskSwitch = document.getElementById("modePlantBtn");
+        if (measureTaskSwitch && measureTaskSwitch.parentElement) {
+          measureTaskSwitch.parentElement.setAttribute("data-ukol-skryt", "");
+        }
+      }
+
+      function reportMeasureTask(inp, st) {
+        if (!measureTask || (st !== "ok" && st !== "wrong")) return;
+        var key = inp.getAttribute("data-measure-key");
+        var value = inp.value.trim();
+        if (!key || measureTaskLast[key] === value) return;
+        measureTaskLast[key] = value;
+        measureTask.odpoved(key, {
+          spravne: st === "ok",
+          odpoved: value + " cm",
+          spravna: String(REF_CM[key]).replace(".", ",") + " cm",
+        });
       }
 
       var tableKeypadOverlay = document.getElementById("tableKeypadOverlay");
