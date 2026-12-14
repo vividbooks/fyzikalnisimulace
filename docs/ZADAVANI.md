@@ -135,7 +135,7 @@ Graf pohybu, Graf, Hustota, Teplota, Skládání sil, Hydrostatická tlaková s�
 
 ## 9. Známá omezení
 
-- Kladkostroj má v nízkém okně (výška pod cca 600 px) nulovou výšku scény a galerie se nenačte. Je to chyba i mimo režim úkolu; iframe ve Vividbooks Ultra musí být dost vysoký.
+- Kladkostroj měl při zkoušení v malém okně nulovou výšku scény a galerie se nenačetla (při 1500 × 900 px funguje; přesná hranice není změřená). Děje se to i mimo režim úkolu; iframe ve Vividbooks Ultra je potřeba na Kladkostroji vyzkoušet.
 
 - Znovunačtení stránky začne úkol od začátku (nový `beh`).
 - Otevře-li žák adresu s `?ukol=` mimo iframe, úkol funguje, ale výsledek se nikam neodešle.
