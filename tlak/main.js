@@ -662,6 +662,7 @@ function verifyPressureInput() {
 
   const roundedInput = Math.round(value * 10) / 10;
   const roundedCorrect = Math.round(getCorrectPressure() * 10) / 10;
+  reportCalcTask("pressure", Math.abs(roundedInput - roundedCorrect) < 0.05, pressureInputEl.value, formatPressure(getCorrectPressure()));
   if (Math.abs(roundedInput - roundedCorrect) < 0.05) {
     setWeightVisible(true);
     showPressureFeedback("Správně!", "success");
@@ -681,6 +682,7 @@ function verifyWeightInput() {
 
   const roundedInput = Math.round(value * 10) / 10;
   const roundedCorrect = Math.round(getTotalWeight() * 10) / 10;
+  reportCalcTask("weight", Math.abs(roundedInput - roundedCorrect) < 0.05, weightInputEl.value, `${roundedCorrect} N`);
   if (Math.abs(roundedInput - roundedCorrect) < 0.05) {
     setWeightVisible(true);
     showWeightFeedback("Správně!", "success");
@@ -700,6 +702,7 @@ function verifyAreaInput() {
 
   const roundedInput = Math.round(value * 10) / 10;
   const roundedCorrect = Math.round(getTotalArea() * 10) / 10;
+  reportCalcTask("area", Math.abs(roundedInput - roundedCorrect) < 0.05, areaInputEl.value, `${roundedCorrect} m²`);
   if (Math.abs(roundedInput - roundedCorrect) < 0.05) {
     document.body.classList.remove("mode-hide-floor");
     refreshFloorPresentation();
@@ -710,6 +713,44 @@ function verifyAreaInput() {
   }
 
   showAreaFeedback("To není správně. Zkus to znovu.", "error");
+}
+
+/**
+ * Režim úkolu (?ukol=vypocty): tři výpočty po sobě – tlak, tíha, plocha.
+ * Přepínač režimů je skrytý; po správné odpovědi se sám otevře další výpočet.
+ */
+const CALC_TASK_ORDER = ["pressure", "weight", "area"];
+const calcTask =
+  window.VBUkol && window.VBUkol.je("vypocty", true)
+    ? window.VBUkol.start({
+        sim: "tlak",
+        ukol: "vypocty",
+        nazev: "Výpočty tlaku, tíhy a plochy",
+        polozky: [
+          { id: "pressure", nazev: "Výpočet tlaku" },
+          { id: "weight", nazev: "Výpočet tíhy" },
+          { id: "area", nazev: "Výpočet plochy" },
+        ],
+        popisVysledku: () => "výpočtů správně napoprvé",
+        prodlevaKonce: 2000,
+      })
+    : null;
+let calcTaskAdvanceTimer = 0;
+
+function reportCalcTask(kind, correct, answer, expected) {
+  if (!calcTask || appMode !== kind) return;
+  calcTask.odpoved(kind, { spravne: correct, odpoved: String(answer).trim(), spravna: expected });
+  if (!correct) return;
+  const next = CALC_TASK_ORDER[CALC_TASK_ORDER.indexOf(kind) + 1];
+  if (!next) return;
+  window.clearTimeout(calcTaskAdvanceTimer);
+  calcTaskAdvanceTimer = window.setTimeout(() => setAppMode(next), 2200);
+}
+
+function startCalcTask() {
+  if (!calcTask) return;
+  document.querySelector(".mode-switch")?.closest(".panel-section")?.setAttribute("data-ukol-skryt", "");
+  setAppMode(CALC_TASK_ORDER[0]);
 }
 
 const LAB_HINT = "Chytni krychli a\u00A0přesuň ji nebo změň její velikost.";
@@ -1738,6 +1779,7 @@ async function init() {
   bindEvents();
   fitStageToWorkspace();
   placeInitialCube();
+  startCalcTask();
 }
 
 init();
