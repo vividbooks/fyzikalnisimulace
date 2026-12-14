@@ -38,6 +38,13 @@
     ram.src = adresa.value;
   }
   if (location.hash.length > 1) adresa.value = decodeURIComponent(location.hash.slice(1));
+  window.addEventListener("hashchange", () => {
+    if (location.hash.length < 2) return;
+    adresa.value = decodeURIComponent(location.hash.slice(1));
+    window.zpravy = [];
+    log.textContent = "";
+    otevri();
+  });
   document.getElementById("formular").addEventListener("submit", (ev) => {
     ev.preventDefault();
     otevri();

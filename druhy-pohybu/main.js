@@ -924,7 +924,29 @@ function verifyMotionAnswer() {
   ) {
     launchGreenConfetti();
   }
+
+  // Režim úkolu: odpověď se počítá, až když žák vyplní obě části.
+  if (motionTask && pathTypeSelect.value && speedTypeSelect.value) {
+    motionTask.odpoved(ball.id, {
+      spravne: pathCorrect && speedCorrect,
+      odpoved: `${pathTypeSelect.value}, ${speedTypeSelect.value}`,
+      spravna: `${ball.motionAnswer.path}, ${ball.motionAnswer.speed}`,
+    });
+  }
 }
+
+/** Režim úkolu (?ukol=kviz): čtyři kuličky s pevným pohybem, šedá (náhodná) se vynechá. */
+const MOTION_TASK_BALLS = ["cervena", "modra", "zelena", "zluta"];
+const motionTask =
+  window.VBUkol && window.VBUkol.je("kviz", true)
+    ? window.VBUkol.start({
+        sim: "druhy_pohybu",
+        ukol: "kviz",
+        nazev: "Urči druh pohybu",
+        polozky: MOTION_TASK_BALLS.map((id) => ({ id, nazev: `${BALLS[id].label} kulička` })),
+        popisVysledku: () => "kuliček určeno správně napoprvé",
+      })
+    : null;
 
 function buildQuiz() {
   pathTypeSelect = initQuizSelect(document.getElementById("path-type"));
@@ -950,6 +972,7 @@ function updateSedaChangeBtn() {
 
 function buildPicker() {
   for (const ball of Object.values(BALLS)) {
+    if (motionTask && !MOTION_TASK_BALLS.includes(ball.id)) continue;
     const label = document.createElement("label");
     label.className = "ball-option";
 
