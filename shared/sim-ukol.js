@@ -219,6 +219,7 @@
     var stavEl = null;
     var konecEl = null;
     var ulozenoEl = null;
+    var jeUlozeno = false;
 
     var ukol = {
       sim: cfg.sim || "",
@@ -343,6 +344,7 @@
       },
 
       ulozeno: function () {
+        jeUlozeno = true;
         if (ulozenoEl) ulozenoEl.textContent = "Výsledek je uložený.";
       },
 
@@ -361,7 +363,9 @@
       var uzavreno = polozky.filter(function (p) {
         return p.uzavreno;
       }).length;
-      var html = "<span>Úkol " + Math.min(uzavreno + (hotovo ? 0 : 1), polozky.length) + " / " + polozky.length + "</span>";
+      var html = hotovo
+        ? "<span>Úkol hotový</span>"
+        : "<span>Úkol " + Math.min(uzavreno + 1, polozky.length) + " / " + polozky.length + "</span>";
       if (polozky.length > 1 && polozky.length <= 12) {
         html += '<span class="vb-ukol-stav__tecky">';
         polozky.forEach(function (p) {
@@ -371,7 +375,6 @@
         });
         html += "</span>";
       }
-      if (hotovo) html = "<span>Úkol hotový</span>" + html.replace(/^<span>.*?<\/span>/, "");
       stavEl.innerHTML = html;
     }
 
@@ -409,6 +412,7 @@
         "</div>";
       karta.querySelector(".vb-ukol-konec__popis").textContent = popis;
       ulozenoEl = karta.querySelector(".vb-ukol-konec__ulozeno");
+      if (jeUlozeno) ulozenoEl.textContent = "Výsledek je uložený.";
       karta.querySelector('[data-akce="znovu"]').addEventListener("click", function () {
         window.location.reload();
       });

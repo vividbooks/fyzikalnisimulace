@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Zkouška režimu úkolu</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; display: grid; grid-template-columns: 1fr 340px; height: 100vh; }
+  iframe { width: 100%; height: 100%; border: 0; }
+  aside { display: flex; flex-direction: column; border-left: 1px solid #cbd5e1; min-height: 0; }
+  form { padding: 10px; display: flex; gap: 6px; border-bottom: 1px solid #cbd5e1; }
+  input { flex: 1; min-width: 0; padding: 6px; }
+  #souhrn { padding: 10px; font-weight: 700; border-bottom: 1px solid #cbd5e1; }
+  #log { flex: 1; overflow: auto; margin: 0; padding: 10px; font: 12px/1.35 ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<!--
+  Napodobuje hostitele (Vividbooks Ultra): vloží simulaci do iframe a vypisuje přijaté zprávy.
+  Použití: docs/zkouska-ukolu.html#../druhy-pohybu/?ukol=kviz
+-->
+<iframe id="ram" allow="fullscreen"></iframe>
+<aside>
+  <form id="formular">
+    <input id="adresa" value="../stlacovani-latek/?ukol=kviz&zadani=zkouska-1" aria-label="Adresa simulace">
+    <button>Otevřít</button>
+  </form>
+  <div id="souhrn">Zatím žádná zpráva.</div>
+  <pre id="log"></pre>
+</aside>
+<script>
+  const ram = document.getElementById("ram");
+  const log = document.getElementById("log");
+  const souhrn = document.getElementById("souhrn");
+  const adresa = document.getElementById("adresa");
+  window.zpravy = [];
+  function otevri() {
+    ram.src = adresa.value;
+  }
+  if (location.hash.length > 1) adresa.value = decodeURIComponent(location.hash.slice(1));
+  document.getElementById("formular").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    otevri();
+  });
+  window.addEventListener("message", (ev) => {
+    const d = ev.data;
+    if (!d || d.zdroj !== "vb-simulace") return;
+    window.zpravy.push(d);
+    souhrn.textContent = `${d.type}: ${d.skore} / ${d.max}, vyřešeno ${d.vyreseno}, čas ${Math.round(d.casMs / 1000)} s${d.hotovo ? " — HOTOVO" : ""}`;
+    const { polozky, ...zbytek } = d;
+    log.textContent +=
+      JSON.stringify(zbytek) +
+      "\n" +
+      polozky.map((p) => `   ${p.id}: pokusy ${p.pokusy}, body ${p.body}, ${p.odpoved ?? ""}`).join("\n") +
+      "\n\n";
+    log.scrollTop = log.scrollHeight;
+    // Hostitel po uložení výsledku potvrdí; simulace pak ve shrnutí ukáže „Výsledek je uložený.“
+    if (d.type === "vb-sim-done") ev.source.postMessage({ type: "vb-sim-saved", beh: d.beh }, "*");
+  });
+  otevri();
+</script>
+</body>
+</html>

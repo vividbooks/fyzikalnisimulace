@@ -504,10 +504,50 @@ function checkQuiz() {
   });
 
   updateMissingHints();
+  reportQuizToTask();
 
   if (isQuizPerfect()) {
     celebratePerfectQuiz();
   }
+}
+
+/** Režim úkolu (?ukol=kviz): každá vlastnost je jedna položka, počítá se první kontrola. */
+let quizTask = null;
+
+function reportQuizToTask() {
+  if (!quizTask) return;
+  const label = (ids) =>
+    QUIZ_STATES.filter((state) => ids.includes(state.id))
+      .map((state) => state.label)
+      .join(", ") || "nezařazeno";
+  QUIZ_PROPERTIES.forEach((property) => {
+    const chosen = QUIZ_STATES.filter((state) => getStateAssignments(state.id).has(property.id)).map(
+      (state) => state.id
+    );
+    const isCorrect =
+      chosen.length === property.answers.length && chosen.every((id) => property.answers.includes(id));
+    quizTask.odpoved(property.id, {
+      spravne: isCorrect,
+      odpoved: label(chosen),
+      spravna: label(property.answers),
+    });
+  });
+}
+
+function startQuizTask() {
+  const task = window.VBUkol;
+  if (!task || !task.je("kviz", true)) return;
+  quizTask = task.start({
+    sim: "stlacovani_latek",
+    ukol: "kviz",
+    nazev: "Vlastnosti skupenství",
+    polozky: QUIZ_PROPERTIES.map((property) => ({ id: property.id, nazev: property.text })),
+    popisVysledku: () => "vlastností zařazeno správně napoprvé",
+  });
+  // V úkolu je jen kvíz: lis a přepínání látek se skryjí.
+  if (simControls) simControls.setAttribute("data-ukol-skryt", "");
+  if (btnQuiz) btnQuiz.setAttribute("data-ukol-skryt", "");
+  setQuizMode(true);
 }
 
 function resetQuiz() {
@@ -578,3 +618,5 @@ if (btnQuizReset) {
 window.addEventListener("pointermove", onPointerMove, { passive: false });
 window.addEventListener("pointerup", onPointerUp);
 window.addEventListener("pointercancel", onPointerUp);
+
+startQuizTask();
