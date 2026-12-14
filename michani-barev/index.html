@@ -1082,6 +1082,7 @@
       </div>
     </div>
 
+    <script src="../shared/sim-ukol.js"></script>
     <script>
       (function () {
         /** @typedef {"practice"|"test"} Mode */
@@ -1809,7 +1810,62 @@
             model: state.model,
           };
           if (perfect) launchCelebration();
+          reportMixTask(pct, perfect);
           render();
+        }
+
+        /**
+         * Režim úkolu (?ukol=rgb | cmy, &pocet=3): režim Test s pevným počtem barev.
+         * Počítá se shoda při prvním vyhodnocení každé barvy (částečný bod).
+         */
+        const mixTaskApi = window.VBUkol && window.VBUkol.aktivni ? window.VBUkol : null;
+        const mixTaskModel = mixTaskApi && mixTaskApi.je("cmy") ? "cmy" : "rgb";
+        const MIX_TASK_COUNT = mixTaskApi ? mixTaskApi.cislo("pocet", 3, 1, 10) : 0;
+        const mixTask = mixTaskApi
+          ? mixTaskApi.start({
+              sim: "michani-barev",
+              ukol: mixTaskModel,
+              nazev: mixTaskModel === "cmy" ? "Namíchej barvu (CMY)" : "Namíchej barvu (RGB)",
+              polozky: MIX_TASK_COUNT,
+              popisVysledku: () => "bodů za shodu barev při prvním vyhodnocení",
+              prodlevaKonce: 2500,
+            })
+          : null;
+        let mixTaskIndex = 1;
+        let mixTaskEvaluated = false;
+
+        function reportMixTask(pct, perfect) {
+          if (!mixTask || mixTaskEvaluated) return;
+          mixTaskEvaluated = true;
+          mixTask.odpoved(String(mixTaskIndex), {
+            spravne: perfect,
+            body: perfect ? 1 : pct / 100,
+            uzavrit: true,
+            odpoved: "shoda " + pct.toFixed(1).replace(".", ",") + " %",
+          });
+          syncMixTaskButtons();
+        }
+
+        function syncMixTaskButtons() {
+          if (!mixTask) return;
+          const last = mixTaskIndex >= MIX_TASK_COUNT;
+          els.btnNewTarget.textContent = "Další barva";
+          els.btnNewTarget.disabled = !mixTaskEvaluated || last;
+          els.btnNewTarget.style.visibility = last ? "hidden" : "visible";
+          els.btnEvaluate.disabled = mixTaskEvaluated;
+        }
+
+        function startMixTask() {
+          if (!mixTask) return;
+          els.modePractice.closest(".row")?.setAttribute("data-ukol-skryt", "");
+          els.modelRGB.closest(".row")?.setAttribute("data-ukol-skryt", "");
+          state.mode = "test";
+          state.model = mixTaskModel;
+          setPressed(els.modePractice, els.modeTest, false);
+          setPressed(els.modelRGB, els.modelCMY, mixTaskModel === "rgb");
+          renderSliders();
+          newTarget();
+          syncMixTaskButtons();
         }
 
         function updateMixLabelAndExpertChrome() {
@@ -1986,7 +2042,13 @@
         });
 
         els.btnNewTarget.addEventListener("click", () => {
+          if (mixTask) {
+            if (!mixTaskEvaluated || mixTaskIndex >= MIX_TASK_COUNT) return;
+            mixTaskIndex += 1;
+            mixTaskEvaluated = false;
+          }
           newTarget();
+          syncMixTaskButtons();
         });
 
         els.btnEvaluate.addEventListener("click", () => {
@@ -2036,6 +2098,7 @@
 
         renderSliders();
         render();
+        startMixTask();
 
         if ("ResizeObserver" in window) {
           new ResizeObserver(() => render()).observe(els.diagramWrap);
