@@ -1987,6 +1987,58 @@
     guessFeedback.hidden = false;
     updateGuessVisuals();
     if (hit) burstConfetti(actual.x, actual.y);
+    reportGuessTask(score, distance);
+  }
+
+  /**
+   * Režim úkolu (?ukol=odhad): odhad těžiště u pěti útvarů po sobě.
+   * Počítá se první odhad u každého útvaru (bod = přesnost 0–1).
+   */
+  const guessTask =
+    window.VBUkol && window.VBUkol.je("odhad", true)
+      ? window.VBUkol.start({
+          sim: "teziste",
+          ukol: "odhad",
+          nazev: "Odhadni těžiště útvarů",
+          polozky: SHAPES.map((shape) => ({ id: shape.id, nazev: shape.label })),
+          popisVysledku: () => "bodů za přesnost prvních odhadů",
+          prodlevaKonce: 2600,
+        })
+      : null;
+  let guessTaskIndex = 0;
+  let guessTaskNextBtn = null;
+
+  function reportGuessTask(score, distance) {
+    if (!guessTask || !currentShape || currentShape.id !== SHAPES[guessTaskIndex]?.id) return;
+    if (guessTask.polozka(currentShape.id)?.uzavreno) return;
+    guessTask.odpoved(currentShape.id, {
+      spravne: score >= 90,
+      body: score / 100,
+      uzavrit: true,
+      odpoved: `přesnost ${score} %, odchylka ${Math.round(distance)} px`,
+    });
+    if (guessTaskNextBtn) guessTaskNextBtn.hidden = guessTaskIndex >= SHAPES.length - 1;
+  }
+
+  function startGuessTask() {
+    if (!guessTask) return;
+    builderModeSwitch?.setAttribute("data-ukol-skryt", "");
+    document.getElementById("gallery-presets")?.setAttribute("data-ukol-skryt", "");
+    showCmBtn?.setAttribute("data-ukol-skryt", "");
+    guessTaskNextBtn = document.createElement("button");
+    guessTaskNextBtn.type = "button";
+    guessTaskNextBtn.className = "workspace-show-cm-btn";
+    guessTaskNextBtn.textContent = "Další útvar ›";
+    guessTaskNextBtn.hidden = true;
+    guessTaskNextBtn.addEventListener("click", () => {
+      if (guessTaskIndex >= SHAPES.length - 1) return;
+      guessTaskIndex += 1;
+      guessTaskNextBtn.hidden = true;
+      setTool("move");
+      selectShape(SHAPES[guessTaskIndex].id);
+    });
+    guessCmBtn.parentElement?.appendChild(guessTaskNextBtn);
+    selectShape(SHAPES[0].id);
   }
 
   function colorBehindWorld(x, y) {
@@ -2661,5 +2713,6 @@
   syncBuilderModeSwitch();
   syncSceneHint();
   layout();
+  startGuessTask();
   requestAnimationFrame(step);
 })();
