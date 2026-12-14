@@ -2310,6 +2310,7 @@
 </div>
 </div>
 
+<script src="../shared/sim-ukol.js"></script>
 <script>
   const stage = document.querySelector('.stage');
   const workspace = document.querySelector('.workspace');
@@ -2773,6 +2774,35 @@
     });
   }
 
+  /**
+   * Režim úkolu (?ukol=vypocty): po jednom výpočtu rychlosti, vzdálenosti a času.
+   * „Přibližně správně“ se počítá jako správná odpověď.
+   */
+  const driveTask =
+    window.VBUkol && window.VBUkol.je('vypocty', true)
+      ? window.VBUkol.start({
+          sim: 'auto_jizda',
+          ukol: 'vypocty',
+          nazev: 'Výpočty rychlosti, vzdálenosti a času',
+          polozky: [
+            { id: 'speed', nazev: 'Výpočet rychlosti' },
+            { id: 'distance', nazev: 'Výpočet vzdálenosti' },
+            { id: 'time', nazev: 'Výpočet času' },
+          ],
+          popisVysledku: () => 'výpočtů správně napoprvé',
+        })
+      : null;
+
+  function reportDriveTask(kind, result, answer, correctValue, unit) {
+    if (!driveTask) return;
+    const rounded = Math.round(correctValue * 100) / 100;
+    driveTask.odpoved(kind, {
+      spravne: result !== 'wrong',
+      odpoved: `${String(answer).trim()} ${unit}`,
+      spravna: `${String(rounded).replace('.', ',')} ${unit}`,
+    });
+  }
+
   function evaluateAnswer(userValue, correctValue) {
     const diff = Math.abs(userValue - correctValue);
     if (diff < 1e-9) return 'exact';
@@ -2908,7 +2938,9 @@
       applyAnswerFeedback(speedAnswerRow, speedAnswerFeedback, 'wrong', 'Zadej číslo');
       return;
     }
-    applyAnswerFeedback(speedAnswerRow, speedAnswerFeedback, evaluateAnswer(raw, getExactSpeedKmh()));
+    const speedResult = evaluateAnswer(raw, getExactSpeedKmh());
+    applyAnswerFeedback(speedAnswerRow, speedAnswerFeedback, speedResult);
+    reportDriveTask('speed', speedResult, speedAnswerInput.value, getExactSpeedKmh(), 'km/h');
   }
 
   function updateSpeedQuestionPanel() {
@@ -2957,7 +2989,9 @@
       applyAnswerFeedback(distanceAnswerRow, distanceAnswerFeedback, 'wrong', 'Zadej číslo');
       return;
     }
-    applyAnswerFeedback(distanceAnswerRow, distanceAnswerFeedback, evaluateAnswer(raw, getExactDistanceKm()));
+    const distanceResult = evaluateAnswer(raw, getExactDistanceKm());
+    applyAnswerFeedback(distanceAnswerRow, distanceAnswerFeedback, distanceResult);
+    reportDriveTask('distance', distanceResult, distanceAnswerInput.value, getExactDistanceKm(), 'km');
   }
 
   function updateDistanceQuestionPanel() {
@@ -3006,7 +3040,9 @@
       applyAnswerFeedback(timeAnswerRow, timeAnswerFeedback, 'wrong', 'Zadej číslo');
       return;
     }
-    applyAnswerFeedback(timeAnswerRow, timeAnswerFeedback, evaluateAnswer(raw, getExactTimeHours()));
+    const timeResult = evaluateAnswer(raw, getExactTimeHours());
+    applyAnswerFeedback(timeAnswerRow, timeAnswerFeedback, timeResult);
+    reportDriveTask('time', timeResult, timeAnswerInput.value, getExactTimeHours(), 'h');
   }
 
   function updateTimeQuestionPanel() {
