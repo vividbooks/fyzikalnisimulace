@@ -313,6 +313,56 @@
     /** Text v klávesnici (české desetinné). */
     draft: "",
   };
+  /**
+   * Režim úkolu (?ukol=kviz&pocet=3): pevný počet scén. Bod za scénu je podíl
+   * políček vyplněných správně napoprvé; „Ukázat řešení“ scénu uzavře.
+   */
+  const quizTaskApi =
+    window.VBUkol && window.VBUkol.je("kviz", true) ? window.VBUkol : null;
+  const QUIZ_TASK_SCENES = quizTaskApi ? quizTaskApi.cislo("pocet", 3, 1, 10) : 0;
+  const quizTask = quizTaskApi
+    ? quizTaskApi.start({
+        sim: "kladkostroj",
+        ukol: "kviz",
+        nazev: "Síly v kladkostroji",
+        polozky: QUIZ_TASK_SCENES,
+        popisVysledku: () => "bodů za síly určené napoprvé",
+      })
+    : null;
+  const quizTaskState = {
+    scene: 0,
+    reported: false,
+    /** @type {Map<string, boolean>} */
+    firstTry: new Map(),
+  };
+
+  function reportQuizSceneToTask() {
+    if (!quizTask || quizTaskState.reported || quiz.total <= 0) return;
+    quizTaskState.reported = true;
+    let firstTryCorrect = 0;
+    for (let i = 0; i < quiz.total; i += 1) {
+      if (quizTaskState.firstTry.get(`slot-${i}`) === true) firstTryCorrect += 1;
+    }
+    quizTask.odpoved(String(quizTaskState.scene), {
+      spravne: firstTryCorrect === quiz.total,
+      body: firstTryCorrect / quiz.total,
+      uzavrit: true,
+      odpoved: `${firstTryCorrect} z ${quiz.total} sil napoprvé${quiz.revealed ? ", řešení zobrazeno" : ""}`,
+    });
+    syncQuizTaskButtons();
+  }
+
+  function syncQuizTaskButtons() {
+    if (!quizTask) return;
+    const sceneDone = quizTaskState.reported;
+    const isLast = quizTaskState.scene >= QUIZ_TASK_SCENES;
+    if (btnQuizNew) {
+      btnQuizNew.style.display = !sceneDone || isLast ? "none" : "";
+      btnQuizNew.textContent = "Další úkol";
+    }
+    if (btnQuizReveal) btnQuizReveal.style.display = sceneDone ? "none" : "";
+  }
+
   /** Už umístěná kvízová políčka — ať se při kreslení nepřekrývají. */
   /** @type {{ x: number, y: number, w: number, h: number }[]} */
   let quizSlotBoxes = [];
@@ -5525,10 +5575,14 @@
     const expected = parseFloat(slot.dataset.quizExpected) || 0;
     // Šikmá lana posunou hodnotu o jednotky procent — malou odchylku ber
     const tolerance = Math.max(QUIZ_TOLERANCE_N, expected * 0.06);
+    const answerCorrect = Math.abs(value - expected) <= tolerance;
     quiz.answers.set(key, {
       value: Math.round(value * 10) / 10,
-      correct: Math.abs(value - expected) <= tolerance,
+      correct: answerCorrect,
     });
+    if (quizTask && !quizTaskState.firstTry.has(key)) {
+      quizTaskState.firstTry.set(key, answerCorrect);
+    }
     closeQuizInput();
     updateForceArrows();
   }
@@ -5646,6 +5700,7 @@
       quizStatus.textContent = `Doplněno ${filled} / ${quiz.total}`;
     }
     quizStatus.classList.toggle("is-done", done && !quiz.revealed);
+    if (done) reportQuizSceneToTask();
   }
 
   function simForceToNewtons(f) {
@@ -11294,6 +11349,16 @@
   }
 
   function startQuizTask() {
+    if (quizTask) {
+      if (quizTaskState.scene >= QUIZ_TASK_SCENES && quizTaskState.reported) return;
+      // Nová scéna jen na začátku a po dokončení předchozí; jinak se jen znovu načte.
+      if (quizTaskState.scene === 0 || quizTaskState.reported) {
+        quizTaskState.scene += 1;
+        quizTaskState.reported = false;
+      }
+      quizTaskState.firstTry.clear();
+      syncQuizTaskButtons();
+    }
     closeQuizInput();
     clearQuizCelebration();
     quiz.answers.clear();
@@ -11632,6 +11697,11 @@
     }
     galleryBooted = true;
     enterGallery("kladkostroj2");
+    // Kvíz potřebuje nejdřív postavenou scénu galerie (měřítko plochy, lana).
+    if (quizTask) {
+      syncQuizTaskButtons();
+      window.setTimeout(() => enterQuiz(), 150);
+    }
   };
   requestAnimationFrame(bootGallery);
   setTimeout(bootGallery, 80);
