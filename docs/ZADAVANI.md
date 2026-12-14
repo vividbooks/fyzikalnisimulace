@@ -1,6 +1,6 @@
 # Zadávání simulací třídě – režim úkolu
 
-**Stav: NÁVRH, čeká na schválení.** Zatím není zapojená žádná simulace; hotový je jen koncept sdíleného skriptu `shared/sim-ukol.js`.
+**Stav: protokol schválený (14. 12. 2026), zapojeno 17 simulací na větvi `zadavani-tride`.** Každá je ověřená v prohlížeči přes zkušební stránku `docs/zkouska-ukolu.html`. Na nasazované větvi `main` zatím nic není; příjem ve Vividbooks Ultra se teprve dělá (kapitola 7).
 
 Cíl: vestavěné úkoly a kvízy simulací jdou zadat třídě z modulu Moje třída ve Vividbooks Ultra. Simulace se otevře rovnou v úkolu a průběh i výsledek hlásí stránce, která ji vložila do iframe. Bez parametru v adrese se simulace chová přesně jako dosud.
 
@@ -14,9 +14,9 @@ https://simulace.vividbooks.com/<složka>/?ukol=<id>&zadani=<token>&pocet=<n>
 |---|---|
 | `ukol` | Id úkolu v simulaci (viz tabulka dole). `ukol=1` = výchozí úkol simulace. Bez parametru běží simulace běžně. |
 | `zadani` | Nepovinný neprůhledný text od hostitele (id zadání). Simulace mu nerozumí, jen ho vrací v každé zprávě. |
-| `pocet` | Nepovinný počet položek u úkolů s generátorem (Objem, Obsah, Tlak, Kladkostroj, Míchání barev). Výchozí hodnota je u každé simulace v tabulce. |
+| `pocet` | Nepovinný počet položek (1–10) u úkolů s generátorem: Objem, Obsah, Kladkostroj, Míchání barev. Výchozí hodnota je 3. |
 
-Rozcestník (`/#/sim/<id>`) simulace jen přesměrovává do složky a parametry přitom zahazuje. Buď bude Vividbooks Ultra pro zadání používat adresu složky, nebo se rozcestník upraví, aby `?ukol=…` předal dál (malá úprava, navrhuji udělat).
+Funguje i adresa přes rozcestník: `/?ukol=kviz#/sim/paka` nebo `/#/sim/paka?ukol=kviz`. Rozcestník dotaz předá do složky simulace, ale jen když obsahuje `ukol`; jiné parametry dál zahazuje jako dosud. Pro zadávání je jednodušší používat rovnou adresu složky.
 
 ## 2. Co se v režimu úkolu změní (ve všech simulacích stejně)
 
@@ -30,7 +30,7 @@ Rozcestník (`/#/sim/<id>`) simulace jen přesměrovává do složky a parametry
 ## 3. Skóre
 
 - Každá položka dává 0 až 1 bod. **Počítá se první pokus**: správně napoprvé = 1, jinak 0. Žák může zkoušet dál, dokud položku nevyřeší (učí se), ale skóre už se nemění; počet pokusů se hlásí zvlášť.
-- U úkolů, kde je výsledkem přesnost (Míchání barev, Těžiště), je bod částečný (shoda 87 % = 0,87).
+- U úkolů, kde je výsledkem přesnost (Míchání barev, Těžiště), je bod částečný (shoda 87 % = 0,87). V Kladkostroji je bod za scénu podíl políček vyplněných správně napoprvé. `skore` proto nemusí být celé číslo.
 - `skore` = součet bodů, `max` = počet položek. Úkol je `hotovo`, když jsou všechny položky uzavřené.
 
 ## 4. Zprávy ven (`window.parent.postMessage`)
@@ -88,27 +88,27 @@ O průběh, shrnutí, skrytí navigace, čas a odesílání zpráv se stará skr
 
 ## 6. Simulace a jejich úkoly
 
-### Zapojit (17)
+### Zapojené (17)
 
 | Simulace (id) | `ukol` | Co žák dělá | Položky | Poznámka |
 |---|---|---|---|---|
 | Stlačování látek (`stlacovani_latek`) | `kviz` | Přiřazuje vlastnosti ke skupenstvím | 7 vlastností | Položka je správně, když má vlastnost přesně ta správná skupenství při první kontrole. |
-| Páka (`paka`) | `kviz` | Dopočítá počet závaží nebo vzdálenost | 5 otázek | Jen kvíz; badatelská část a závěrečná otázka se nevyhodnocují a v úkolu nebudou. Návrat šipkou nesmí otázku přegenerovat. |
+| Páka (`paka`) | `kviz` | Dopočítá počet závaží nebo vzdálenost | 5 otázek | Jen kvíz; badatelská část a závěrečná otázka se nevyhodnocují a v úkolu nejsou. Po správné odpovědi tlačítko „Další otázka“; šipky zpět jsou skryté. |
 | Kladkostroj (`kladkostroj`) | `kviz` | Doplní síly v N u šipek | 3 scény (`pocet`) | Bod za scénu = podíl políček správně napoprvé. „Ukázat řešení“ scénu uzavře bez bodů. |
 | Druhy pohybů (`druhy_pohybu`) | `kviz` | Určí tvar dráhy a rovnoměrnost | 4 kuličky | Bez šedé (náhodné) kuličky. |
-| Siloměr (`silomer_2`) | `tiha` | Zavěsí předmět, určí tíhu a hmotnost | 4 předměty | Na Zemi; položka správně = obě pole správně napoprvé. Přepínání prostředí skryté. |
-| Tlak (`tlak`) | `vypocty` | Dopočítá tlak, tíhu, plochu | 3 (po jedné) | Záložka „Laboratoř“ skrytá; po správné odpovědi další typ. |
+| Siloměr (`silomer_2`) | `tiha` | Zavěsí předmět, určí tíhu a hmotnost | 8 (4 předměty × tíha a hmotnost) | Na Zemi; tíha a hmotnost jsou samostatné položky (`dog-tiha`, `dog-hmotnost`…). Přepínání prostředí skryté. |
+| Tlak (`tlak`) | `vypocty` | Dopočítá tlak, tíhu, plochu | 3 (po jedné) | Přepínač režimů skrytý; po správné odpovědi se sám otevře další typ. |
 | Míchání barev (`michani-barev`) | `rgb`, `cmy` | Namíchá cílovou barvu | 3 barvy (`pocet`) | Režim Test; bod = shoda při prvním vyhodnocení (částečný). Po vyhodnocení se ukáže řešení a jde se dál. |
 | Měření času (`mereni_casu`) | `stopky` | Změří dobu kyvu a tepu | 2 | Otevře se rovnou záložka Stopky. |
-| Měření hmotnosti (`mereni_hmotnost`) | `vazeni` | Zváží 5 potravin | 5 | Atribut `alt` obrázků dnes prozrazuje hmotnost – v úkolu ho odstranit. |
-| Měření délky (`mereni_delka`) | `mereni` | Změří 4 délky pravítkem | 4 | Režim Rostlina skrytý. Vyhodnocuje se při opuštění pole → první *vyplněná* hodnota je první pokus. |
+| Měření hmotnosti (`mereni_hmotnost`) | `vazeni` | Zváží 5 potravin | 5 | Atribut `alt` obrázků běžně prozrazuje hmotnost – v úkolu se z něj odstraní. |
+| Měření délky (`mereni_delka`) | `mereni` | Změří 4 délky pravítkem | 4 | Režim Rostlina skrytý. Vyhodnocuje se při opuštění pole; první *vyplněná* hodnota je první pokus, pokusem je až změněná hodnota. |
 | Decimálka (`decimalka`) | `vazeni` | Zváží 4 předměty | 4 | |
-| Objem (`objem`) | `kvadr` | Poskládá kvádr, určí objem | 3 kvádry (`pocet`) | Rozměry zadání zamčené, „Nový kvádr“ nahradí automatický postup. |
+| Objem (`objem`) | `kvadr` | Poskládá kvádr, určí objem | 3 kvádry (`pocet`) | Rozměry zadání zamčené; tlačítko „Další kvádr“ se odemkne po správné odpovědi. Položky mají id `1`, `2`, `3`. |
 | Obsah (`obsah`) | `obdelnik` | Poskládá obdélník, určí obsah | 3 obdélníky (`pocet`) | Stejně jako Objem. |
-| Tření (`treni`) | `koeficient` | Určí součinitel tření | 3 dvojice materiálů | Dvojice pevně dané úkolem (dnes si je volí žák). |
-| Rychlost (`rychlost`) | `graf` | Zanese pohyb psa do grafu | 2 (rovnoměrný, zpomalený) | Obě varianty stránky („po sekundách“ i „po metrech“); přepnutí mezi nimi v úkolu skryté. |
+| Tření (`treni`) | `koeficient` | Určí součinitel tření | 3 dvojice materiálů | Dřevěný hranol na kovu, kůži a dřevě; povrch přepíná úkol po správné odpovědi. Hranol (velikost, otočení) si žák může měnit. |
+| Rychlost (`rychlost`) | `graf` | Zanese pohyb psa do grafu | 2 (rovnoměrný, zpomalený) | Jen hlavní stránka (měření po sekundách); volba pohybu i přepnutí na variantu „po metrech“ (`pes-jednoducha-osa.html`) jsou v úkolu skryté. Varianta „po metrech“ režim úkolu nemá. |
 | Rychlost, dráha, čas (`auto_jizda`) | `vypocty` | Dopočítá rychlost, vzdálenost, čas | 3 (po jednom) | „Přibližně správně“ se počítá jako správně. |
-| Těžiště (`teziste`) | `odhad` | Odhadne těžiště útvaru | 5 útvarů | Bod = přesnost prvního odhadu (částečný); pak se těžiště ukáže. |
+| Těžiště (`teziste`) | `odhad` | Odhadne těžiště útvaru | 5 útvarů | Bod = přesnost prvního odhadu (částečný; `napoprve` = přesnost aspoň 90 %). Tlačítko „Zobrazit těžiště“ a výběr útvarů jsou skryté, dál se jde tlačítkem „Další útvar“. |
 
 ### Zatím nechat (má úkol, ale jiné povahy)
 
@@ -129,7 +129,13 @@ Graf pohybu, Graf, Hustota, Teplota, Skládání sil, Hydrostatická tlaková s�
 3. Katalog úkolů (id simulace, id úkolu, název, počet položek) – zrcadlo tabulky výše, podobně jako `physics-simulation-catalog.ts`.
 4. Simulace nezná žáka ani třídu; identitu a ukládání řeší jen hostitel.
 
-## 8. Známá omezení
+## 8. Zkoušení
+
+`docs/zkouska-ukolu.html` je zkušební hostitel: vloží simulaci do iframe, vypisuje přijaté zprávy a odpovídá `vb-sim-saved`. Spusť v kořeni repozitáře `python3 -m http.server 8791` a otevři např. `http://127.0.0.1:8791/docs/zkouska-ukolu.html#../tlak/?ukol=vypocty`.
+
+## 9. Známá omezení
+
+- Kladkostroj má v nízkém okně (výška pod cca 600 px) nulovou výšku scény a galerie se nenačte. Je to chyba i mimo režim úkolu; iframe ve Vividbooks Ultra musí být dost vysoký.
 
 - Znovunačtení stránky začne úkol od začátku (nový `beh`).
 - Otevře-li žák adresu s `?ukol=` mimo iframe, úkol funguje, ale výsledek se nikam neodešle.
