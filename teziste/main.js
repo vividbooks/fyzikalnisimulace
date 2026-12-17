@@ -1550,8 +1550,8 @@
     const length = pathLength(pts);
     const dense = resampleClosed(pts, Math.min(400, Math.max(48, Math.round(length / 3))));
     if (!dense) return null;
-    const smooth = smoothClosed(dense, 6);
-    const target = Math.min(96, Math.max(24, Math.round(length / 12)));
+    const smooth = smoothClosed(dense, 2);
+    const target = Math.min(200, Math.max(32, Math.round(length / 6)));
     return resampleClosed(smooth.map(([x, y]) => ({ x, y })), target) || smooth;
   }
 
