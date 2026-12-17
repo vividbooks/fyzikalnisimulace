@@ -1545,11 +1545,28 @@
     if (Math.hypot(first.x - last.x, first.y - last.y) < 28) {
       pts.pop();
     }
-    const simplified = simplifyPolyline(pts, 1.6);
-    if (simplified.length < 8) {
-      return resampleClosed(pts, Math.max(24, Math.round(pathLength(pts) / 8)));
+    // Uhlazení ručně kresleného tahu: hustě a rovnoměrně převzorkovat, vyhladit
+    // (odstraní chvění ruky), a nakonec převzorkovat na méně bodů, kterými vede hladká křivka.
+    const length = pathLength(pts);
+    const dense = resampleClosed(pts, Math.min(400, Math.max(48, Math.round(length / 3))));
+    if (!dense) return null;
+    const smooth = smoothClosed(dense, 6);
+    const target = Math.min(96, Math.max(24, Math.round(length / 12)));
+    return resampleClosed(smooth.map(([x, y]) => ({ x, y })), target) || smooth;
+  }
+
+  // vyhlazení uzavřené křivky – opakované průměrování se sousedy (váhy 1 : 2 : 1)
+  function smoothClosed(verts, passes) {
+    let cur = verts.map(([x, y]) => [x, y]);
+    const n = cur.length;
+    for (let k = 0; k < passes; k += 1) {
+      cur = cur.map((point, i) => {
+        const a = cur[(i - 1 + n) % n];
+        const b = cur[(i + 1) % n];
+        return [(a[0] + 2 * point[0] + b[0]) / 4, (a[1] + 2 * point[1] + b[1]) / 4];
+      });
     }
-    return simplified.map((point) => [point.x, point.y]);
+    return cur;
   }
 
   function fitVertices(verts) {
