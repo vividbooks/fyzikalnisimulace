@@ -2267,7 +2267,8 @@
 
   function placeFreeCenter() {
     const bounds = shapeBounds();
-    state.angle = (-40 * Math.PI) / 180;
+    // útvary z galerie začínají natočené, vlastní útvar zůstane tak, jak ho žák nakreslil
+    state.angle = currentShape?.id === CUSTOM_ID ? 0 : (-40 * Math.PI) / 180;
     state.omega = 0;
     const mid = rotatePoint(
       ((bounds.minX + bounds.maxX) / 2) * SHAPE_SCALE,
