@@ -132,6 +132,8 @@ const FLAT_HOOK_ATTACH = { x: 399.75, y: 84.25 };
 const FLAT_HOOK_SILOMER = { x: 373.25, y: 90.75 };
 const EDGE_HOOK_ATTACH = { x: 425.75, y: 122.771 };
 const EDGE_HOOK_SILOMER = { x: 399.25, y: 129.271 };
+/** Stránka Vividboardu (?stranka=koeficient), viz docs/STRANKA.md a startPage(). */
+const isPage = Boolean(window.VBStranka?.aktivni);
 const WEIGHT_ARROW_SHAFT_TOP = 0;
 /** Původní Figma délka těla při 3 N — šablona hrotu/popisku je k ní navázaná */
 const WEIGHT_ARROW_FIGMA_SHAFT_LENGTH = 29;
@@ -147,10 +149,9 @@ const WEIGHT_ARROW_SHAFT_HALF_WIDTH = 1.5;
 const WEIGHT_ARROW_FIGMA_REF_LENGTH = WEIGHT_ARROW_SHAFT_BOTTOM;
 const BEAM_WEIGHT_ARROW_REF_N = 3;
 const WEIGHT_ARROW_BASE_LENGTH = WEIGHT_ARROW_FIGMA_REF_LENGTH;
-const WEIGHT_ARROW_LABEL_PX = 34;
+let WEIGHT_ARROW_LABEL_PX = 34; // na stránce Vividboardu podle velikosti plochy, viz startPage()
 const FORCE_PILL_MIN_W = 72;
 const FORCE_PILL_CHAR_W = 0.62;
-const FORCE_PILL_HEIGHT = WEIGHT_ARROW_LABEL_PX * 1.45;
 const WEIGHT_ARROW_HEAD_TIP_Y = 30.646;
 const PAD_FRONT_BOTTOM = { x1: 211.25, y1: 226.25, x2: 891.25, y2: 126.25 };
 const EDGE_SCENE_OFFSET_Y = -80.271;
@@ -163,7 +164,8 @@ function forcePillSize(label) {
     FORCE_PILL_MIN_W,
     String(label).length * WEIGHT_ARROW_LABEL_PX * FORCE_PILL_CHAR_W
   );
-  return { width, height: FORCE_PILL_HEIGHT, rx: FORCE_PILL_HEIGHT / 2 };
+  const height = WEIGHT_ARROW_LABEL_PX * 1.45;
+  return { width, height, rx: height / 2 };
 }
 
 function placeForcePillRect(pill, cx, cy, label) {
@@ -681,7 +683,9 @@ function renderBeamWeightArrow(group, anchor, weightN, heightUnits, sceneOffsetY
   group.querySelector(".weight-display__label-pill")?.remove();
 
   const label = formatWeightLabel(weightN);
-  const x = WEIGHT_ARROW_LABEL_X + 8;
+  const x = isPage
+    ? Math.max(WEIGHT_ARROW_LABEL_X + 8, forcePillSize(label).width / 2 + 18)
+    : WEIGHT_ARROW_LABEL_X + 8;
   const y = WEIGHT_ARROW_LABEL_Y + extension;
   const pill = document.createElementNS("http://www.w3.org/2000/svg", "rect");
   pill.setAttribute("class", "weight-display__label-pill");
@@ -1359,6 +1363,7 @@ function setSpringBrokenVisual() {
 }
 
 function renderScene() {
+  if (isPage) resetBtn.disabled = beamSlidePx === 0;
   const beamOffset = slideOffset(beamSlidePx);
   const maxStretch = maxGaugeStretchPx();
   const displayForce = springBroken
@@ -1469,8 +1474,15 @@ function slideOffset(px) {
   };
 }
 
+/** Na úzké ploše se pružina napne kratším tahem, aby před okrajem displeje zbylo místo na posouvání. */
+function pagePullTravel(px) {
+  const gain = clamp(700 / padWrap.clientWidth, 1, 2);
+  const slack = STRETCH_STATIC / gain;
+  return px < slack ? Math.max(0, px * gain) : STRETCH_STATIC + px - slack;
+}
+
 function applyPull(handleTravelPx) {
-  const travel = Math.max(0, handleTravelPx);
+  const travel = isPage ? pagePullTravel(handleTravelPx) : Math.max(0, handleTravelPx);
   const maxStretch = maxGaugeStretchPx();
 
   if (beamIsImmobile()) {
@@ -1937,6 +1949,26 @@ function refreshMuEditorIfOpen() {
   syncMuEditorContent();
 }
 
+/**
+ * Stránka Vividboardu (?stranka=koeficient&povrch=metal&hranol=wood&velikost=large), viz docs/STRANKA.md.
+ * Žák táhne siloměrem hranol a z tíhy a tahové síly určí součinitel tření. Klíč drží Vividboard.
+ */
+function startPage() {
+  selectSurfaceType(VBStranka.text("povrch", "metal"));
+  selectBeamFromPicker(VBStranka.text("hranol", "wood"), VBStranka.text("velikost", "large"));
+
+  resetBtn.className = "vb-tl vb-tl--vedlejsi";
+  resetBtn.textContent = "Vrátit hranol";
+  resetBtn.parentElement.classList.add("vb-lista");
+
+  new ResizeObserver(() => {
+    // Hodnoty sil mají i na telefonu aspoň 16 px.
+    WEIGHT_ARROW_LABEL_PX = Math.max(34, pxToSvg(16));
+    document.documentElement.style.setProperty("--page-label", `${WEIGHT_ARROW_LABEL_PX}px`);
+  }).observe(padWrap);
+  requestAnimationFrame(() => VBStranka.pripraveno());
+}
+
 async function init() {
   const assetVersion = "20260823-same-pills";
   const [sceneResponse, morphResponse, weightResponse] = await Promise.all([
@@ -2031,6 +2063,7 @@ async function init() {
   renderScene();
   requestAnimationFrame(animationLoop);
   startMuTask();
+  if (isPage) startPage();
 }
 
 init();

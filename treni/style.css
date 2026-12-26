@@ -722,3 +722,53 @@ input {
     grid-template-columns: 1fr;
   }
 }
+
+/* Stránka Vividboardu (?stranka=koeficient): jen hranol na podložce a siloměr na průhledné ploše. */
+.vb-stranka .setup-panel,
+.vb-stranka .scene-meta,
+.vb-stranka .scene-btn--flip,
+.vb-stranka .scene-actions:not(.vb-lista) {
+  display: none;
+}
+
+.vb-stranka .scene-actions .vb-tl:disabled {
+  visibility: hidden;
+}
+
+.vb-stranka .scene {
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.vb-stranka .scene-workspace {
+  order: 0;
+  min-height: 0;
+  padding: 8px 8px 60px;
+  border-radius: 0;
+  background: transparent;
+}
+
+.vb-stranka .scene-actions {
+  top: auto;
+  right: auto;
+  flex-direction: row;
+}
+
+.vb-stranka .weight-display__label-text {
+  fill: #4e5871;
+  font-size: var(--page-label);
+}
+
+.vb-stranka #forceReadout,
+.vb-stranka #forceReadoutEdge {
+  fill: #4e5871;
+}
+
+/* Úchyt siloměru: větší cíl pro prst. */
+.vb-stranka .press-handle-hit {
+  width: 44px;
+  height: 44px;
+}

@@ -181,6 +181,7 @@ let hintDismissed = false;
 let hintTimer = null;
 let appMode = "lab";
 let weightDisplayTemplate = "";
+const page = window.VBStranka?.aktivni ? readPage() : null;
 
 function isChallengeMode() {
   return appMode === "pressure" || appMode === "weight" || appMode === "area";
@@ -285,7 +286,28 @@ function getWeightMarkerStageSize(heightUnits) {
   };
 }
 
+/** Skutečná velikost kresby na stránce Vividboardu, aby vyplnila rámec. */
+function getPageContentBounds() {
+  const cube = cubes[0];
+  const size = getCubeStageSize(cube.widthUnits, cube.heightUnits);
+  const withFloor = page.sought !== "plocha";
+  const cubeLeft = cube.x + LAYER_OFFSET_X;
+  const cubeTop = cube.y + LAYER_OFFSET_Y;
+  return {
+    left: withFloor ? LAYER_OFFSET_X : cubeLeft,
+    right: withFloor
+      ? TILE_CORNERS[TILE_CORNERS.length - 1].br[0] + LAYER_OFFSET_X
+      : cubeLeft + size.width,
+    top: cubeTop,
+    bottom: withFloor
+      ? FLOOR_Y_OFFSET + FLOOR_VIEW_HEIGHT + LAYER_OFFSET_Y
+      : cubeTop + size.height,
+  };
+}
+
 function getMaxSceneContentBounds() {
+  if (page) return getPageContentBounds();
+
   const tallCube = snappedTopLeft(
     FLOOR_TILES[0],
     MAX_WIDTH_UNITS,
@@ -345,7 +367,7 @@ function fitStageToWorkspace() {
     ((STAGE_WIDTH / 2 - contentCenterX) / STAGE_WIDTH) * displayW;
   const shiftY =
     ((STAGE_HEIGHT / 2 - contentCenterY) / STAGE_HEIGHT) * displayH -
-    displayH * SCENE_SHIFT_UP;
+    displayH * (page ? 0 : SCENE_SHIFT_UP);
 
   stage.style.width = `${displayW}px`;
   stage.style.transform = `translate(${shiftX}px, ${shiftY}px)`;
@@ -524,7 +546,7 @@ function getCubeVolumeUnits(cube) {
 function updateCubeMass(cube) {
   const volume = getCubeVolumeUnits(cube);
   cube.massKg = MASS_PER_CUBE_KG * volume;
-  cube.weightN = WEIGHT_PER_CUBE * volume;
+  cube.weightN = page ? page.tiha : WEIGHT_PER_CUBE * volume;
 }
 
 function getTotalArea() {
@@ -1758,6 +1780,60 @@ function bindEvents() {
   });
 }
 
+/**
+ * Stránka Vividboardu (?stranka=tlak), viz docs/STRANKA.md. V adrese jsou dvě veličiny ze tří
+ * (tiha v N, plocha v m² 1–5, tlak v Pa); ta, která chybí, je hledaná a na ploše je u ní otazník.
+ * Výška kvádru je jen vzhled (vyska 1–4).
+ */
+function readPage() {
+  let tiha = VBStranka.cislo("tiha", 0);
+  let plocha = VBStranka.cislo("plocha", 0);
+  let tlak = VBStranka.cislo("tlak", 0);
+  let sought = "tlak";
+  if (tlak && plocha) {
+    sought = "tiha";
+    tiha = tlak * plocha;
+  } else if (tlak && tiha) {
+    sought = "plocha";
+    plocha = tiha / tlak;
+  } else {
+    tiha = tiha || 3000;
+    plocha = plocha || 2;
+    tlak = tiha / plocha;
+  }
+  const height = VBStranka.cislo("vyska", Math.round(tlak / WEIGHT_PER_CUBE));
+  return { sought, tiha, plocha, tlak, height: clampSize(Math.round(height), MIN_SIZE_UNITS, MAX_HEIGHT_UNITS) };
+}
+
+function startPage() {
+  document.body.classList.add("mode-object-locked");
+  document.body.classList.toggle("mode-hide-floor", page.sought === "plocha");
+  appMode = "pressure"; // kvádr je zamčený, táhnout s ním nejde
+  setWeightVisible(false);
+
+  const cube = createCube(0, 0);
+  cube.widthUnits = clampSize(Math.round(page.plocha), MIN_SIZE_UNITS, MAX_WIDTH_UNITS);
+  cube.heightUnits = page.height;
+  snapCubeToTile(cube, FLOOR_TILES[Math.floor((FLOOR_TILES.length - cube.widthUnits) / 2)]);
+  cube.el.setAttribute("aria-label", "Kvádr na podložce");
+
+  const values = document.createElement("ul");
+  values.className = "page-values";
+  const show = (revealed) => {
+    const item = (id, name, unit) => {
+      const known = revealed || page.sought !== id;
+      return `<li>${name} <strong>${known ? `${page[id].toLocaleString("cs-CZ")}\u00A0${unit}` : "?"}</strong></li>`;
+    };
+    values.innerHTML = item("tiha", "tíha", "N") + item("plocha", "plocha", "m²") + item("tlak", "tlak", "Pa");
+  };
+  show(false);
+  sceneWorkspace.before(values);
+
+  new ResizeObserver(fitStageToWorkspace).observe(sceneWorkspace);
+  VBStranka.poVyhodnoceni(() => show(true));
+  requestAnimationFrame(() => VBStranka.pripraveno());
+}
+
 async function init() {
   const [floorResponse, weightResponse] = await Promise.all([
     fetch("assets/floor.svg"),
@@ -1777,6 +1853,10 @@ async function init() {
   setupFloorHighlightLayer();
   updateFloorSprings();
   bindEvents();
+  if (page) {
+    startPage();
+    return;
+  }
   fitStageToWorkspace();
   placeInitialCube();
   startCalcTask();

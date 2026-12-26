@@ -22,7 +22,10 @@ const MIN_INNER_HEIGHT = CANVAS_POSITION_MARGIN + DM * CANVAS_MAX_DM_H + CANVAS_
 const FREE_ZOOM_MIN = 1;
 const FREE_ZOOM_MAX = 3;
 const FREE_ZOOM_STEP = 0.1;
-const SNAP_THRESHOLD = 8;
+/** Stránka Vividboardu (?stranka=obdelnik&a=4&b=3), viz docs/STRANKA.md a startPage(). */
+const isPage = Boolean(window.VBStranka?.aktivni);
+// Na stránce dosedají čtverečky i při nepřesném puštění prstem.
+const SNAP_THRESHOLD = isPage ? DM / 2 : 8;
 
 const TILE_TYPES = {
   dm2: {
@@ -327,6 +330,8 @@ function startDragFromStack(type, clientX, clientY, targetElement) {
     ghost: createDragGhost(type, rect),
     screenOffsetX,
     screenOffsetY,
+    startX: clientX,
+    startY: clientY,
     offsetX: clickOffsetX,
     offsetY: clickOffsetY,
     fromStack: true,
@@ -427,7 +432,10 @@ function endDrag(clientX, clientY) {
   const dropOnStack = isPointerInStack(clientX, clientY);
   const dropOutsideBoard = fromStack && !isPointerInBoard(clientX, clientY);
 
-  if (dropOnStack || dropOutsideBoard) {
+  if (isPage && dropOnStack && fromStack && isTap(clientX, clientY)) {
+    element.remove();
+    addPageTile();
+  } else if (dropOnStack || dropOutsideBoard || (isPage && isTileAt(snapped.x, snapped.y, element))) {
     element.remove();
   } else {
     element.removeAttribute("visibility");
@@ -520,7 +528,9 @@ function getCanvasPositionForSize(widthDm, heightDm, surface = getWorkSurfaceBou
 }
 
 function centerCanvasPosition(widthDm, heightDm) {
-  canvasPosition = getCanvasPositionForSize(widthDm, heightDm);
+  canvasPosition = isPage
+    ? { x: PAGE_MARGIN.left, y: PAGE_MARGIN.top }
+    : getCanvasPositionForSize(widthDm, heightDm);
   applyCanvasPosition();
 }
 
@@ -633,6 +643,11 @@ function setFreeZoom(zoom) {
 }
 
 function updateViewBox() {
+  if (isPage) {
+    layoutPage();
+    return;
+  }
+
   const { innerWidth, innerHeight } = getContentExtents();
   const outerWidth = innerWidth * CANVAS_SCALE;
   const outerHeight = innerHeight * CANVAS_SCALE;
@@ -1115,7 +1130,70 @@ function handleViewportChange() {
   updateViewBox();
 }
 
+/** Místo okolo obdélníku na stránce (v jednotkách kresby): vpravo a dole jsou popisky rozměrů. */
+const PAGE_MARGIN = { left: 8, top: 8, right: 74, bottom: 42 };
+
+/** Obdélník i zásobník ve společném měřítku, co největší; na výšku je zásobník pod obdélníkem. */
+function layoutPage() {
+  const width = CANVAS.w + PAGE_MARGIN.left + PAGE_MARGIN.right;
+  const height = CANVAS.h + PAGE_MARGIN.top + PAGE_MARGIN.bottom;
+  const availW = stage.clientWidth - 16;
+  const availH = stage.clientHeight - 16;
+  const portrait = availH > availW;
+  const stack = 34; // odsazení zásobníku a hromádka pod horním čtverečkem, v px
+  const scale = portrait
+    ? Math.min(availW / width, (availH - stack) / (height + DM))
+    : Math.min((availW - stack) / (width + DM), availH / height);
+
+  stage.classList.toggle("is-portrait", portrait);
+  diagram.setAttribute("viewBox", `0 0 ${width * CANVAS_SCALE} ${height * CANVAS_SCALE}`);
+  diagram.style.width = `${width * scale}px`;
+  diagram.style.height = `${height * scale}px`;
+  document.documentElement.style.setProperty("--canvas-display-scale", String(scale));
+}
+
+/** Klepnutí = prst se od chycení skoro nepohnul. */
+function isTap(clientX, clientY) {
+  return Math.hypot(clientX - dragState.startX, clientY - dragState.startY) < 10;
+}
+
+function isTileAt(x, y, except) {
+  return [...placedTilesLayer.querySelectorAll(".placed-tile")].some((tile) => {
+    const position = parseTranslate(tile);
+    return tile !== except && Math.hypot(position.x - x, position.y - y) < DM / 2;
+  });
+}
+
+/** Klepnutí na zásobník položí čtvereček na první volné místo. Vrací false, když je plno. */
+function addPageTile() {
+  for (let y = 0; y < CANVAS.h; y += DM) {
+    for (let x = 0; x < CANVAS.w; x += DM) {
+      if (!isTileAt(canvasPosition.x + x, canvasPosition.y + y)) {
+        createPlacedTile("dm2", canvasPosition.x + x, canvasPosition.y + y);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Stránka Vividboardu: obdélník z adresy a zásobník čtverečků 1 dm². Klíč drží Vividboard. */
+function startPage() {
+  stage.append(tileStack);
+  setCanvasSize(Math.round(VBStranka.cislo("a", 4)), Math.round(VBStranka.cislo("b", 3)));
+  new ResizeObserver(layoutPage).observe(stage);
+  VBStranka.poVyhodnoceni(() => {
+    document.documentElement.classList.add("je-vyhodnoceno");
+    while (addPageTile());
+  });
+  requestAnimationFrame(() => VBStranka.pripraveno());
+}
+
 function initCanvas() {
+  if (isPage) {
+    startPage();
+    return;
+  }
   generateRandomCanvas();
   requestAnimationFrame(updateViewBox);
 }

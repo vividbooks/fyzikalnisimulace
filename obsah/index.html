@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Obsah</title>
+  <script src="../shared/sim-stranka.js"></script>
   <style>
     @font-face {
       font-family: "Fenomen Sans";
@@ -1212,6 +1213,28 @@
         font-size: 28px;
       }
     }
+
+    /* Stránka Vividboardu (?stranka=obdelnik): jen obdélník a zásobník čtverečků na průhledné ploše.
+       Velikosti počítá layoutPage() v main.js. */
+    .vb-stranka .left-panel,
+    .vb-stranka .stack-small-group { display: none !important; }
+    .vb-stranka .app-root { height: 100%; min-height: 0; padding: 0; background: transparent; overflow: hidden; }
+    .vb-stranka .workspace { height: 100%; min-height: 0; }
+    .vb-stranka .board-stage { min-height: 0; border-radius: 0; background: transparent; }
+    .vb-stranka .stage { flex-direction: row; gap: 0; padding: 0; }
+    .vb-stranka .stage.is-portrait { flex-direction: column; }
+    .vb-stranka #diagram-wrap { flex: 0 0 auto; }
+    .vb-stranka #diagram { overflow: visible; }
+    .vb-stranka #diagram-bg { fill: none; }
+    .vb-stranka #canvas { fill: #ffffff; stroke: #4e5871; stroke-width: 2; }
+    .vb-stranka #canvas-ticks line { stroke: #4e5871; stroke-width: 2; }
+    .vb-stranka #canvas-labels text { fill: #4e5871; font-weight: 600; }
+    .vb-stranka .stage #tile-stack { flex: 0 0 auto; margin: 0; padding: 12px; background: transparent; overflow: visible; }
+    .vb-stranka .stack-visual-dm2 {
+      font-size: max(14px, calc(18px * var(--canvas-display-scale)));
+      box-shadow: 4px 4px 0 -1px #d6f5d6, 4px 4px 0 0 #2e9e4a, 8px 8px 0 -1px #d6f5d6, 8px 8px 0 0 #2e9e4a;
+    }
+    .vb-stranka.je-vyhodnoceno .stage { pointer-events: none; }
   </style>
 </head>
 <body>
@@ -1458,7 +1481,7 @@
   </div>
 
   <script src="../shared/sim-ukol.js"></script>
-  <script src="main.js?v=ukol-1"></script>
+  <script src="main.js?v=stranka-1"></script>
   <script src="../shared/sim-qr.js"></script>
 </body>
 </html>

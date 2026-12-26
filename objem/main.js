@@ -67,6 +67,9 @@ const CUBE_TYPES = {
   },
 };
 
+/** Stránka Vividboardu (?stranka=kvadr&a=3&b=2&c=2), viz docs/STRANKA.md a startPage(). */
+const isPage = Boolean(window.VBStranka?.aktivni);
+
 let CUBOID = { ...EXACT_CUBOID };
 
 const diagram = document.getElementById("diagram");
@@ -371,6 +374,10 @@ function getCuboidScreenBounds() {
 
 function getContentBoundsForCuboidSize(widthDm, depthDm, heightDm) {
   const cuboid = getCuboidScreenBoundsForSize(widthDm, depthDm, heightDm);
+  if (isPage) {
+    // Popisky jsou jen vpravo a dole.
+    return { minX: cuboid.minX - 4, minY: cuboid.minY - 4, maxX: cuboid.maxX + 42, maxY: cuboid.maxY + 20 };
+  }
   return {
     minX: cuboid.minX - CONTENT_LABEL_PADDING,
     minY: cuboid.minY - CONTENT_LABEL_PADDING,
@@ -708,6 +715,14 @@ function startDragFromStack(type, clientX, clientY, targetElement) {
 
   const cube = createPlacedCube(type, 0, 0, 0);
   clearOccupied(cube.dataset.id);
+  if (isPage) {
+    // Nová krychlička vzniká v rohu (0, 0, 0) a uvolnila by místo té, která tam už leží.
+    placedCubesLayer.querySelectorAll('.placed-cube[data-sx="0"][data-sy="0"][data-sz="0"]').forEach((placed) => {
+      if (placed !== cube) {
+        markOccupied(0, 0, 0, def.subSize, placed.dataset.id);
+      }
+    });
+  }
   setCubeScreenAnchor(cube, point.x - clickOffsetX, point.y - clickOffsetY);
   bringToFront(cube);
   cube.classList.add("is-dragging");
@@ -720,6 +735,8 @@ function startDragFromStack(type, clientX, clientY, targetElement) {
     ghost: createDragGhost(type, rect, visual),
     screenOffsetX,
     screenOffsetY,
+    startX: clientX,
+    startY: clientY,
     offsetX: clickOffsetX,
     offsetY: clickOffsetY,
     fromStack: true,
@@ -799,7 +816,7 @@ function endDrag(clientX, clientY) {
     return;
   }
 
-  const { element, fromStack, offsetX, offsetY } = dragState;
+  const { element, fromStack, offsetX, offsetY, startX, startY } = dragState;
   const def = CUBE_TYPES[element.dataset.type];
   const id = element.dataset.id;
   const point = getLocalPoint(clientX, clientY);
@@ -832,6 +849,10 @@ function endDrag(clientX, clientY) {
     clearOccupied(id);
     element.remove();
     sortPlacedCubes();
+    if (isPage && dropOnStack && Math.hypot(clientX - startX, clientY - startY) < 10) {
+      // Klepnutí na zásobník.
+      addPageCube();
+    }
     return;
   }
 
@@ -949,6 +970,7 @@ function createDimensionLabel(cm, x, y, anchor = "middle") {
 
 function isExactCuboidSize(widthDm, depthDm, heightDm) {
   return (
+    !isPage && // hotové popisky vzorového kvádru mají pevnou velikost
     widthDm === EXACT_CUBOID.widthDm &&
     depthDm === EXACT_CUBOID.depthDm &&
     heightDm === EXACT_CUBOID.heightDm
@@ -976,6 +998,10 @@ function getFitScaleForCuboidSize(widthDm, depthDm, heightDm) {
 }
 
 function getFitScale() {
+  if (isPage) {
+    return getPageScale();
+  }
+
   // Stabilní měřítko podle celého diagramu – stejná velikost krychlí v módu kvádr
   // i ve volné ploše při 100 % zoomu. ViewBox v módu kvádr ořízneme na obsah zvlášť.
   const available = getAvailableDiagramSize();
@@ -1719,6 +1745,11 @@ function generateRandomCuboid() {
 }
 
 function handleViewportChange() {
+  if (isPage) {
+    updateViewBox();
+    return;
+  }
+
   if (isFreeSurfaceMode) {
     if (!isFreeSurfaceCuboid(CUBOID.widthDm, CUBOID.depthDm, CUBOID.heightDm)) {
       applyFreeSurfaceCuboid();
@@ -1741,7 +1772,53 @@ function handleViewportChange() {
   }
 }
 
+/** Kvádr i zásobník ve společném měřítku, co největší; na výšku je zásobník pod kvádrem. */
+function getPageScale() {
+  const board = stage.parentElement;
+  const bounds = getContentBounds();
+  const cube = CUBE_PROJ_WIDTH + CUBE_PROJ_DEPTH;
+  const portrait = board.clientHeight > board.clientWidth;
+  const scale = portrait
+    ? Math.min((board.clientWidth - 8) / (bounds.maxX - bounds.minX), (board.clientHeight - 44) / (bounds.maxY - bounds.minY + cube))
+    : Math.min((board.clientWidth - 60) / (bounds.maxX - bounds.minX + cube), (board.clientHeight - 8) / (bounds.maxY - bounds.minY));
+  board.classList.toggle("is-portrait", portrait);
+  document.documentElement.style.setProperty("--page-label", `${Math.min(10, 28 / scale)}px`);
+  return scale;
+}
+
+/** Klepnutí na zásobník položí krychličku na první volné místo. Vrací false, když je plno. */
+function addPageCube() {
+  const size = getCuboidSubSize();
+  for (let sz = 0; sz < size.height; sz += SUB) {
+    for (let sy = size.depth - SUB; sy >= 0; sy -= SUB) {
+      for (let sx = 0; sx < size.width; sx += SUB) {
+        if (canPlaceAt(sx, sy, sz, SUB)) {
+          createPlacedCube("cm3", sx, sy, sz);
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/** Stránka Vividboardu: kvádr z adresy a zásobník krychliček 1 cm³. Klíč drží Vividboard. */
+function startPage() {
+  const size = (name, fallback) => Math.min(CUBOID_MAX_DM, Math.max(CUBOID_MIN_DM, VBStranka.cislo(name, fallback)));
+  applyCuboidDimensions(size("a", 3), size("b", 2), size("c", 2), { clamp: false });
+  new ResizeObserver(updateViewBox).observe(stage.parentElement);
+  VBStranka.poVyhodnoceni(() => {
+    document.documentElement.classList.add("je-vyhodnoceno");
+    while (addPageCube());
+  });
+  requestAnimationFrame(() => VBStranka.pripraveno());
+}
+
 function initCuboid() {
+  if (isPage) {
+    startPage();
+    return;
+  }
   generateRandomCuboid();
   requestAnimationFrame(updateViewBox);
 }
