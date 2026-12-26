@@ -7,6 +7,7 @@
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
   <title>Druhy pohybů</title>
+  <script src="../shared/sim-stranka.js"></script>
   <style>
     @font-face {
       font-family: "Fenomen Sans";
@@ -499,6 +500,16 @@
       }
     }
 
+    /* Stránka Vividboardu (?stranka=druh): jen kulička, dráha a tlačítko. */
+    .vb-stranka .app { height: 100%; padding: 0; background: transparent; }
+    .vb-stranka .app-head,
+    .vb-stranka .ui-overlay,
+    .vb-stranka .quiz-wrap { display: none; }
+    .vb-stranka .workspace { border-radius: 0; background: transparent; }
+    .vb-stranka #floor-line,
+    .vb-stranka #belt-group path { stroke: #94a3b8; }
+    .vb-stranka #belt-group path:first-child { fill: #dfe6f1; }
+
   </style>
 </head>
 <body>
@@ -556,7 +567,7 @@
   </div>
 
   <script src="../shared/sim-ukol.js"></script>
-  <script src="main.js?v=ukol-1"></script>
+  <script src="main.js?v=stranka-1"></script>
   <script src="../shared/sim-qr.js"></script>
 </body>
 </html>

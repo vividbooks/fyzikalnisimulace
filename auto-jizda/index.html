@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Rychlost, dráha, čas</title>
+  <script src="../shared/sim-stranka.js"></script>
   <style>
     @font-face {
       font-family: "Fenomen Sans";
@@ -1344,6 +1345,46 @@
         padding: 120px 12px 16px;
       }
     }
+
+    /* Stránka Vividboardu (?stranka=vypocet): tři údaje, auto na silnici a tlačítko. */
+    .vb-stranka .app { height: 100%; padding: 0; background: transparent; }
+    .vb-stranka .setup-panel,
+    .vb-stranka .top-hud,
+    .vb-stranka .answer-confetti-canvas { display: none; }
+    .vb-stranka .workspace { min-height: 0; border-radius: 0; background: transparent; }
+    .vb-stranka .stage { padding: 88px 12px 68px; }
+    .vb-stranka .lane-clip { overflow: visible; }
+    .udaje {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 5;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 180px));
+      justify-content: center;
+      gap: 8px;
+      margin: 0;
+      text-align: center;
+      color: #4e5871;
+    }
+    .udaj {
+      padding: 8px 4px 10px;
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      background: #ffffff;
+    }
+    .udaj dt { font-size: 14px; line-height: 1.2; }
+    .udaj dd {
+      margin: 2px 0 0;
+      font-size: clamp(16px, 2.6vw, 24px);
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .udaj.je-hledany { border: 2px dashed #4f46e5; color: #4f46e5; }
+    .udaj.je-reseni { border: 2px solid #16a34a; color: #15803d; }
   </style>
 </head>
 <body>
@@ -2344,7 +2385,9 @@
   const MAX_TARGET_HOURS = 99;
   const TARGET_HOURS_STEP = 0.5;
   const REFERENCE_KMH = 60;
-  const REFERENCE_KM_S = 6;
+  /** Stránka Vividboardu (?stranka=vypocet): hodina jízdy trvá kratší dobu, žák na údaje čeká. */
+  const pageMode = Boolean(window.VBStranka && VBStranka.je('vypocet'));
+  const REFERENCE_KM_S = pageMode ? 10 : 6;
   const JET_ENGINE_MIN_SPEED_KM_S = 20;
   const SPEEDO_NEEDLE_MAX_KMH = 240;
   const SPEEDO_SWEEP_DEG = 350;
@@ -2359,7 +2402,7 @@
   const KM_PER_SECOND_HAND_REV = 1;
   const KM_PER_MINUTE_HAND_REV = 60;
   const KM_PER_HOUR_HAND_REV = 720;
-  const REAL_SECONDS_PER_STOPWATCH_HOUR = 10;
+  const REAL_SECONDS_PER_STOPWATCH_HOUR = pageMode ? 6 : 10;
   const ANIM_SPEED = 3;
   const ANSWER_TOLERANCE = 0.5;
   let baseKm = 0;
@@ -3483,9 +3526,10 @@
     updateDistanceReadout();
     updateSpeedometer();
     updateStopwatch();
-    if (stage.classList.contains('is-running') && km >= targetTravelKm) {
+    if (stage.classList.contains('is-running') && (km >= targetTravelKm || page?.timeIsUp())) {
       stopAtDestination();
     }
+    page?.update(km);
     if (updateAnalogClock() && instrumentCluster) {
       instrumentCluster.style.setProperty('--hand-sec', handAngle(km / KM_PER_SECOND_HAND_REV));
       instrumentCluster.style.setProperty('--hand-min', handAngle(km / KM_PER_MINUTE_HAND_REV));
@@ -3814,7 +3858,87 @@
   updateTimeQuestionPanel();
   updateDistanceReadout();
   updateStopwatch();
+
+  /**
+   * Stránka Vividboardu: žák pustí auto, dva údaje odečte a třetí dopočítá.
+   * Adresa: hleda=rychlost|draha|cas a dvě známé veličiny (rychlost v km/h, draha v km, cas v h).
+   */
+  function startPage() {
+    const wanted = VBStranka.text('hleda', 'rychlost');
+    const view = { rychlost: SPEED_CALC_CAR, draha: DISTANCE_CALC_CAR, cas: TIME_CALC_CAR }[wanted] || SPEED_CALC_CAR;
+    const speed = VBStranka.cislo('rychlost', 60);
+    const hours = view === TIME_CALC_CAR ? VBStranka.cislo('draha', 120) / speed : VBStranka.cislo('cas', 2);
+    const distance = view === DISTANCE_CALC_CAR ? speed * hours : VBStranka.cislo('draha', 120);
+    let solved = false;
+
+    const list = document.createElement('dl');
+    list.className = 'udaje';
+    const cells = [[DISTANCE_CALC_CAR, 'dráha'], [TIME_CALC_CAR, 'čas'], [SPEED_CALC_CAR, 'rychlost']].map(([id, name]) => {
+      const cell = document.createElement('div');
+      cell.className = 'udaj' + (id === view ? ' je-hledany' : '');
+      cell.innerHTML = '<dt>' + name + '</dt><dd></dd>';
+      list.appendChild(cell);
+      return { id, cell, value: cell.lastChild };
+    });
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'vb-tl';
+    const bar = document.createElement('div');
+    bar.className = 'vb-lista';
+    bar.appendChild(button);
+    workspace.append(list, bar);
+
+    function setUp() {
+      stage.dataset.view = view;
+      resetToStart();
+      setTargetKm(distance);
+      setTargetSpeed(speed);
+      setTargetHours(hours);
+      updateKmSigns();
+    }
+
+    function clockText(minutes) {
+      const h = Math.floor(minutes / 60);
+      const min = minutes % 60;
+      if (!min) return h + ' h';
+      return (h ? h + ' h ' : '') + min + ' min';
+    }
+
+    function update(km) {
+      const done = finished || solved;
+      const minutes = Math.min(hours * 60, (getElapsedRunSeconds() / REAL_SECONDS_PER_STOPWATCH_HOUR) * 60);
+      const texts = {
+        [DISTANCE_CALC_CAR]: Math.round(done ? distance : km) + ' km',
+        [TIME_CALC_CAR]: clockText(done ? Math.round(hours * 60) : Math.floor(minutes)),
+        [SPEED_CALC_CAR]: String(done || runStartTime !== null ? Math.round(distance / hours) : 0) + ' km/h',
+      };
+      const units = { [DISTANCE_CALC_CAR]: '? km', [TIME_CALC_CAR]: '? h', [SPEED_CALC_CAR]: '? km/h' };
+      cells.forEach(({ id, value }) => {
+        const text = id === view && !solved ? units[id] : texts[id];
+        if (value.textContent !== text) value.textContent = text;
+      });
+      const running = stage.classList.contains('is-running');
+      const label = running ? 'Auto jede…' : finished ? 'Jet znovu' : 'Rozjet auto';
+      if (button.textContent !== label) button.textContent = label;
+      button.disabled = running;
+      button.classList.toggle('vb-tl--vedlejsi', finished);
+    }
+
+    button.addEventListener('click', () => {
+      if (finished) setUp();
+      startBtn.click();
+    });
+    VBStranka.poVyhodnoceni(() => {
+      solved = true;
+      cells.find(({ id }) => id === view).cell.classList.add('je-reseni');
+    });
+    setUp();
+    update(0);
+    return { update, timeIsUp: () => getElapsedRunSeconds() >= hours * REAL_SECONDS_PER_STOPWATCH_HOUR };
+  }
+  const page = pageMode ? startPage() : null;
   updateClock();
+  if (page) VBStranka.pripraveno();
 </script>
   <script src="../shared/sim-qr.js"></script>
 </body>

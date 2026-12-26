@@ -1,8 +1,8 @@
 const BALL_R = 33;
 const BALL_CENTER = 33;
-const VELOCITY = 160;
+let VELOCITY = 160;
 const MODRA_START_X = 80;
-const MODRA_JET_DELAY = 1;
+let MODRA_JET_DELAY = 1;
 const JET_NOZZLE_RIGHT = 156;
 const JET_HEIGHT = 72;
 
@@ -13,14 +13,20 @@ const ZELENA_BRAKE_START = 0.55;
 const ZELENA_STOP_FRACTION = 0.72;
 const ZELENA_STOP_HOLD = 2.4;
 const ZLUTA_BELT_THICKNESS = 20;
-const ZLUTA_ARC_HEIGHT = 96;
+let ZLUTA_ARC_HEIGHT = 96;
 const ZLUTA_BELT_STRIPE_SPACING = 28;
 const SEDA_SPEED = 145;
+
+/** Stránka Vividboardu (?stranka=druh): kulička se rozjede až na tlačítko a projede jednou. */
+const pageMode = Boolean(window.VBStranka && window.VBStranka.je("druh"));
+let pageRunning = false;
 
 const stageMetrics = {
   width: 1,
   height: 1,
   get groundY() {
+    // Pod dráhou musí zbýt místo na pás a tlačítko.
+    if (pageMode) return Math.min(this.height * 0.62, this.height - 121);
     return this.height / 2;
   },
   get floorY() {
@@ -36,7 +42,7 @@ const stageMetrics = {
     return this.loopLength / VELOCITY;
   },
   get modraLoopLength() {
-    return this.width + BALL_R - MODRA_START_X;
+    return this.width + BALL_R - MODRA_START_X + (pageMode ? 4 : 0);
   },
   get modraMoveDuration() {
     return this.modraLoopLength / VELOCITY;
@@ -473,6 +479,12 @@ function measureStage() {
   const rect = stage.getBoundingClientRect();
   stageMetrics.width = Math.max(1, rect.width);
   stageMetrics.height = Math.max(1, rect.height);
+  if (pageMode) {
+    // Na úzké ploše jede kulička pomaleji, aby byl pohyb vidět stejně dlouho.
+    VELOCITY = Math.min(160, stageMetrics.width / 3.5);
+    ZELENA_START.vx = 260 * Math.min(1, stageMetrics.width / 976);
+    ZLUTA_ARC_HEIGHT = Math.min(96, stageMetrics.width * 0.15);
+  }
 }
 
 function updateStageSize() {
@@ -1030,12 +1042,67 @@ function buildPicker() {
   updateSedaChangeBtn();
 }
 
+/** Jeden průjezd: zelená kulička se na konci zastaví, ostatní z plochy odjedou a nevrátí se. */
+function pageElapsed(ball, elapsed) {
+  const end = ball.usesBouncePhysics
+    ? Infinity
+    : (ball.id === "modra" ? stageMetrics.modraLoopDuration : stageMetrics.loopDuration) - 0.001;
+  if (elapsed >= end || (ball.usesBouncePhysics && zelenaState.stopHold > 0.3)) pageRunning = false;
+  return Math.min(elapsed, end);
+}
+
+/** Začátek dráhy. Červená a žlutá kulička vyjíždí z kraje; čeká tam napůl vidět. */
+function pageToStart() {
+  resetAnimation();
+  if (activeBallId !== "cervena" && activeBallId !== "zluta") return;
+  startTime -= (BALL_R / VELOCITY) * 1000;
+  positionLayer.setAttribute(
+    "transform",
+    `translate(0 ${activeBallId === "zluta" ? zlutaPasCenterY(0) : stageMetrics.groundY})`,
+  );
+}
+
+async function startPage() {
+  const wanted = window.VBStranka.text("kulicka", "cervena");
+  activeBallId = ["cervena", "modra", "zelena", "zluta"].includes(wanted) ? wanted : "cervena";
+  MODRA_JET_DELAY = 0.3;
+  createStageSvg();
+  await Promise.all([loadBallGraphic(activeBallId), loadJetMotor()]);
+  pageToStart();
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "vb-tl";
+  button.textContent = "Pustit kuličku";
+  const bar = document.createElement("div");
+  bar.className = "vb-lista";
+  bar.appendChild(button);
+  document.querySelector(".workspace").appendChild(bar);
+  button.addEventListener("click", () => {
+    button.textContent = "Pustit znovu";
+    pageToStart();
+    pageRunning = true;
+  });
+
+  // V klidu se kulička po změně velikosti vrátí na začátek dráhy.
+  window.addEventListener("resize", () => {
+    if (!pageRunning) pageToStart();
+  });
+  rafId = requestAnimationFrame(tick);
+  window.VBStranka.pripraveno();
+}
+
 function tick(now) {
+  if (pageMode && !pageRunning) {
+    rafId = requestAnimationFrame(tick);
+    return;
+  }
   const ball = BALLS[activeBallId];
   const dt = (now - lastFrame) / 1000;
   lastFrame = now;
 
-  const elapsed = (now - startTime) / 1000;
+  let elapsed = (now - startTime) / 1000;
+  if (pageMode) elapsed = pageElapsed(ball, elapsed);
   let x;
   let y;
   let rollSpeed;
@@ -1086,4 +1153,5 @@ async function init() {
   rafId = requestAnimationFrame(tick);
 }
 
-init();
+if (pageMode) startPage();
+else init();
