@@ -1066,3 +1066,130 @@ input {
     opacity: 0;
   }
 }
+
+/* Stránka Vividboardu (?stranka=stopky): kyvadlo nebo srdce a stopky, nic dalšího. */
+.vb-stranka .app-root {
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 12px;
+  background: transparent;
+  overflow: hidden;
+}
+
+.vb-stranka .app-root.is-heart .workspace {
+  margin-bottom: -12px;
+}
+
+.vb-stranka .panel-copy,
+.vb-stranka .hourglass-panel,
+.vb-stranka .panel-section,
+.vb-stranka .laps-panel,
+.vb-stranka .stopwatch-label,
+.vb-stranka .stopwatch-panel svg,
+.vb-stranka #btn-lap,
+.vb-stranka .stage--hourglass,
+.vb-stranka .indicator-readout {
+  display: none;
+}
+
+.vb-stranka .workspace {
+  order: 1;
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+}
+
+.vb-stranka .board-stage {
+  min-height: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.vb-stranka .stage {
+  padding: 0;
+}
+
+.vb-stranka .stopwatch-stage,
+.vb-stranka .stopwatch-visual,
+.vb-stranka .stopwatch-visual svg {
+  height: 100%;
+  max-height: none;
+}
+
+.vb-stranka .stopwatch-visual svg {
+  width: 100%;
+}
+
+.vb-stranka .left-panel {
+  order: 2;
+  flex: 0 0 auto;
+  width: clamp(250px, 36%, 340px);
+  align-self: center;
+  padding: 0;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+
+.vb-stranka .stopwatch-panel {
+  gap: 16px;
+  margin: 0;
+  padding: 20px 16px 16px;
+  border-radius: 24px;
+  background: #ffffff;
+  overflow: visible;
+}
+
+.vb-stranka .stopwatch-readout {
+  padding: 0;
+  background: transparent;
+}
+
+.vb-stranka .stopwatch-time {
+  color: #4e5871;
+  font-size: clamp(40px, 6vw, 60px);
+  white-space: nowrap;
+}
+
+.vb-stranka .panel-actions {
+  grid-template-columns: 1fr 1fr;
+}
+
+.vb-stranka .panel-actions .vb-tl {
+  min-height: 52px;
+  padding: 0 8px;
+}
+
+.vb-stranka #btn-reset,
+.vb-stranka #btn-reset:hover {
+  background: #ffffff;
+  color: #4e5871;
+}
+
+/* Na telefonu na výšku jsou stopky pod kresbou. */
+@media (max-aspect-ratio: 1 / 1) {
+  .vb-stranka .app-root {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .vb-stranka .workspace {
+    flex: 1 1 0;
+  }
+
+  .vb-stranka .app-root.is-heart .workspace {
+    margin-bottom: -10px;
+  }
+
+  .vb-stranka .left-panel {
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .vb-stranka .stopwatch-panel {
+    gap: 8px;
+    padding: 10px 12px 12px;
+  }
+}

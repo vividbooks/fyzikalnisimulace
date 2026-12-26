@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>mereni_hmotnost — rovnoramenné váhy</title>
+  <script src="../shared/sim-stranka.js"></script>
   <style>
     * { box-sizing: border-box; }
     @font-face {
@@ -660,6 +661,64 @@
       white-space: nowrap;
       border: 0;
     }
+
+    /* Stránka Vividboardu (?stranka=vazeni): předmět už leží na levé misce, vedle vah je sada závaží. */
+    html.vb-stranka { --ui-scale: 1; }
+    .vb-stranka body { display: block; }
+    .vb-stranka .app-root,
+    .vb-stranka main { width: 100%; max-width: none; height: 100%; margin: 0; padding: 0; transform: none; }
+    .vb-stranka .page-top,
+    .vb-stranka .food-palette,
+    .vb-stranka .mass-verify-row { display: none; }
+    .vb-stranka .stage {
+      --vahy: min((100vh - 16px) * 160 / 167, 54vw);
+      display: grid;
+      grid-template: "vahy seznam" 1fr "vahy sada" auto "vahy sundat" 1fr / var(--vahy) 1fr;
+      align-items: center;
+      gap: 12px 20px;
+      max-width: 1100px;
+      height: 100%;
+      padding: 8px 16px;
+      touch-action: none;
+    }
+    .vb-stranka .scale-wrap { grid-area: vahy; width: 100%; max-width: none; }
+    .vb-stranka .weights-tray {
+      grid-area: sada;
+      width: 100%;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px 6px;
+      pointer-events: auto;
+    }
+    .vb-stranka .seznam-zavazi {
+      grid-area: seznam;
+      align-self: end;
+      margin: 0;
+      color: #4e5871;
+      font-size: 18px;
+      line-height: 1.3;
+      text-align: center;
+    }
+    .vb-stranka .sundat-zavazi { grid-area: sundat; align-self: start; justify-self: center; }
+    .vb-stranka .sundat-zavazi:disabled { visibility: hidden; }
+    .vb-stranka .pan-drag { filter: none; }
+    .vb-stranka .weight.on-right-pan::before { content: ""; position: absolute; inset: -5px; }
+    /* Předmět je součást vah, zmenšuje se s nimi. */
+    .vb-stranka .on-left-pan { pointer-events: none; }
+    .vb-stranka .apple--gfx { width: 17%; }
+    .vb-stranka .rohlik--gfx { width: 27%; }
+    .vb-stranka .sklenice-okurek--gfx { width: 20%; }
+    .vb-stranka .bonbon--gfx { width: 14%; }
+    .vb-stranka .zlata-cihla--gfx { width: 24%; }
+    @media (max-aspect-ratio: 1 / 1) {
+      .vb-stranka .stage {
+        --vahy: min((100vh - 146px) * 160 / 167, 68vw);
+        grid-template: "vahy seznam" 1fr "vahy sundat" auto "sada sada" auto / var(--vahy) 1fr;
+        gap: 6px 8px;
+        padding: 8px;
+      }
+      .vb-stranka .seznam-zavazi { align-self: center; font-size: 15px; }
+      .vb-stranka .sundat-zavazi { width: 100%; padding: 6px; font-size: 15px; line-height: 1.2; }
+    }
   </style>
 </head>
 <body>
@@ -965,14 +1024,22 @@
       /** Nezbytný prostor v řádku palety během tažení, aby ostatní ikony nerefakovaly. */
       let foodPaletteLayoutHolder = null;
 
+      /** Stránka Vividboardu (?stranka=vazeni&predmet=…); ovládání doplní `startPage`. */
+      const isPage = Boolean(window.VBStranka && VBStranka.aktivni);
+      let page = null;
+      /** Na stránce váží předměty celé gramy, aby šly nejmenším závažím vyvážit přesně. */
+      function objectMassG(g) {
+        return isPage ? Math.round(g) : g;
+      }
+
       /** Hmotnost jablka [g] — vstup do modelu vah. */
-      const APPLE_MASS_G = 112.84;
+      const APPLE_MASS_G = objectMassG(112.84);
       /** Hmotnost rohlíku [g]. */
-      const ROHLIK_MASS_G = 41.42;
+      const ROHLIK_MASS_G = objectMassG(41.42);
       /** Hmotnost sklenice okurek [g]. */
       const SKLENICE_OKUREK_MASS_G = 687;
       /** Hmotnost bonbónu [g]. */
-      const BONBON_MASS_G = 2.9;
+      const BONBON_MASS_G = objectMassG(2.9);
       /** Hmotnost zlaté cihly [g]. */
       const ZLATA_CIHLA_MASS_G = 1322;
 
@@ -1007,8 +1074,9 @@
           massG >= 1000 ? "Závaží 1 kg" : `Závaží ${massG} g`
         );
         const label = massG >= 1000 ? "1 kg" : `${massG} g`;
-        const fs =
-          massG >= 1000 ? 21 : massG >= 100 ? 18 : massG >= 10 ? 20 : 21;
+        const fs = isPage
+          ? 23
+          : massG >= 1000 ? 21 : massG >= 100 ? 18 : massG >= 10 ? 20 : 21;
         el.innerHTML =
           `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 71 85" width="100%" height="100%" aria-hidden="true">` +
           `<path d="M70.5 27H0.5V75.5H70.5V27Z" fill="black" stroke="black"/>` +
@@ -1120,6 +1188,7 @@
 
       /** Rozměry vzorků v zásobníku (`weights` = jen řádky v `#weightsTray`). */
       function applyTrayWeightSizes() {
+        if (page) return page.sizeTray();
         const sr = svgLayerBoundingRect();
         if (sr.width <= 0) return;
         const innerLayW = viewportOffsetToLayoutPx(sr.width);
@@ -1132,6 +1201,7 @@
       }
 
       function panHookYOffsetViewBox() {
+        if (isPage) return 8.9;
         const sr = svgLayerBoundingRect();
         const h = viewportOffsetToLayoutPx(sr.height);
         if (h <= 0) return 0;
@@ -1331,6 +1401,7 @@
       }
 
       function repositionWeightsOnPan(which) {
+        if (page) return page.stackPan();
         const f = dragLayoutFactor();
         const surfV = panSurfaceWrapPx(which);
         const surf = {
@@ -1401,7 +1472,8 @@
         else left = (lo + hi) / 2;
         const surfacePad =
           PAN_ITEM_SURFACE_PAD_PX +
-          (el === rohlik ? ROHLIK_SURFACE_EXTRA_PAD_PX : 0);
+          (el === rohlik ? (isPage ? w * 0.08 : ROHLIK_SURFACE_EXTRA_PAD_PX) : 0) -
+          (isPage && el === bonbon ? h * 0.3 : 0);
         const top = surf.bottom - hL + surfacePad;
         setPositionPx(el, left, top);
       }
@@ -1426,6 +1498,8 @@
       function targetAngleUserDeg() {
         const delta = massLeftG() - massRightG();
         if (Math.abs(delta) < SCALE_DEAD_ZONE_G) return 0;
+        /* Na stránce je vidět i rozdíl jediného gramu, jinak by rovnováha nešla poznat. */
+        if (isPage) return Math.sign(delta) * (4 + 12 * Math.tanh(Math.abs(delta) / 60));
         return clamp(
           SCALE_MAX_ANGLE_DEG * Math.tanh(delta / SCALE_TANH_DIVISOR_G),
           -SCALE_MAX_ANGLE_DEG,
@@ -1634,6 +1708,9 @@
           grabDY: e.clientY - er.top,
           cbOx,
           cbOy,
+          fromTray: el !== src,
+          startX: e.clientX,
+          startY: e.clientY,
         };
         setPositionPx(
           el,
@@ -1669,7 +1746,9 @@
           el.releasePointerCapture(e.pointerId);
         } catch (_) { /* už uvolněno */ }
         el.classList.remove("is-dragging");
+        const finished = drag;
         drag = null;
+        if (page) return page.drop(finished, e);
 
         if (foodPaletteLayoutHolder) {
           foodPaletteLayoutHolder.remove();
@@ -2105,6 +2184,100 @@
         }
       });
 
+      /** Stránka Vividboardu: předmět je na levé misce, žák přidává závaží na pravou. Klíč drží Vividboard. */
+      function startPage() {
+        const objects = {
+          jablko: [apple, "Jablko"],
+          rohlik: [rohlik, "Rohlík"],
+          okurky: [skleniceOkurek, "Sklenice okurek"],
+          bonbon: [bonbon, "Bonbón"],
+          cihla: [zlataCihla, "Zlatá cihla"],
+        };
+        const [food, name] = objects[VBStranka.text("predmet", "jablko")] || objects.jablko;
+        food.alt = name;
+        food.classList.add("on-left-pan");
+        scaleFigure.appendChild(food);
+        foodPalette.remove();
+
+        const list = document.createElement("p");
+        list.className = "seznam-zavazi";
+        list.setAttribute("aria-live", "polite");
+        clearWeightsBtn.className = "vb-tl vb-tl--vedlejsi sundat-zavazi";
+        stage.append(list, weightsTray, clearWeightsBtn);
+
+        const onPan = () =>
+          Array.from(scaleFigure.querySelectorAll(".weight.on-right-pan"))
+            .sort((a, b) => b.dataset.massG - a.dataset.massG);
+        const growth = (el) => Math.cbrt(el.dataset.massG / 1000);
+        function resize(el, w) {
+          el.style.width = `${w}px`;
+          el.style.height = `${w * WEIGHT_VIEW_ASPECT}px`;
+          return { el, w, h: w * WEIGHT_VIEW_ASPECT };
+        }
+        function changed() {
+          const masses = onPan().map((el) => (el.dataset.massG === "1000" ? "1\u00a0kg" : `${el.dataset.massG}\u00a0g`));
+          list.textContent = `Závaží na misce: ${masses.join("\u00a0+ ") || "žádné"}`;
+          updateClearWeightsButtonState();
+          schedulePanOverlayLayout();
+          syncTiltGraphic();
+        }
+
+        page = {
+          /** Závaží v sadě: aspoň 44 px pro prst, i nejmenší má čitelný popisek. */
+          sizeTray() {
+            const upright = window.innerWidth <= window.innerHeight;
+            const max = Math.min(upright ? 52 : 74, (weightsTray.clientWidth - 24) / 5);
+            const min = Math.max(44, max * 0.75);
+            weights.forEach((el) => resize(el, min + (max - min) * growth(el)));
+          },
+          /** Závaží na misce se skládají od největšího do řad; když jich je moc, zmenší se. */
+          stackPan() {
+            const surface = panSurfaceWrapPx("right");
+            const figureW = wrapRect().width;
+            const els = onPan().filter((el) => !el.classList.contains("is-dragging"));
+            let rows;
+            for (let k = 1; k > 0.35; k -= 0.05) {
+              rows = [];
+              els.forEach((el) => {
+                const w = figureW * k * (0.12 + 0.07 * growth(el));
+                const row = rows[rows.length - 1];
+                if (row && row.w + w <= figureW * 0.265) {
+                  row.items.push([el, w]);
+                  row.w += w;
+                } else rows.push({ w, items: [[el, w]] });
+              });
+              const height = rows.reduce((sum, row) => sum + row.items[0][1] * WEIGHT_VIEW_ASPECT, 0);
+              if (height <= figureW * 0.33) break;
+            }
+            let bottom = surface.bottom - figureW * 0.015;
+            rows.forEach((row) => {
+              let left = surface.cx - row.w / 2;
+              row.items.forEach(([el, w]) => {
+                const { h } = resize(el, w);
+                setPositionPx(el, left, bottom - h);
+                left += w;
+              });
+              bottom -= row.items[0][1] * WEIGHT_VIEW_ASPECT;
+            });
+          },
+          /** Klepnutí závaží přidá nebo sundá; tažením stačí pustit ho nad váhami, resp. mimo misku. */
+          drop({ el, fromTray, startX, startY }, e) {
+            const tap = Math.hypot(e.clientX - startX, e.clientY - startY) < 8;
+            const figure = wrapRect();
+            const over =
+              e.clientX > figure.left && e.clientX < figure.right && e.clientY > figure.top && e.clientY < figure.bottom;
+            const stays = tap ? fromTray : fromTray ? over : !isFullyOffPan(panRight, el.getBoundingClientRect());
+            if (stays && e.type !== "pointercancel") el.classList.add("on-right-pan");
+            else el.remove();
+            changed();
+          },
+        };
+        clearWeightsBtn.addEventListener("click", changed);
+        changed();
+        window.setTimeout(VBStranka.pripraveno, 100);
+      }
+
+      if (isPage) startPage();
       applyTrayWeightSizes();
       updateClearWeightsButtonState();
       syncTiltGraphic();

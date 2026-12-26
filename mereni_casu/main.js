@@ -188,6 +188,28 @@ function startPeriodTask() {
   modeSwitch?.setAttribute('data-ukol-skryt', '');
 }
 
+/** Stránka Vividboardu (?stranka=stopky&predmet=kyvadlo|tep). Klíč drží Vividboard. */
+const isPage = Boolean(window.VBStranka && window.VBStranka.aktivni);
+
+/** Jen indikátor a stopky; volá se, až je indikátor nakreslený a stopky zapojené. */
+function startPage(visualEl) {
+  const heart = window.VBStranka.text('predmet', 'kyvadlo') === 'tep';
+  document.querySelector('.mode-switch__btn[data-mode="stopwatch"]').click();
+  document.querySelector(`[data-indicator="${heart ? 'heart' : 'pendulum'}"]`).click();
+  // Výřez kresby bez prázdných okrajů, ať je kyv i srdce co největší.
+  // Postava je po pás a sahá až k dolnímu okraji.
+  const svg = visualEl.querySelector('svg');
+  svg.setAttribute('viewBox', heart ? '50 4 76 76' : '20 2 120 178');
+  svg.setAttribute('preserveAspectRatio', heart ? 'xMidYMax meet' : 'xMidYMid meet');
+  svg.style.overflow = 'hidden';
+  document.querySelector('.app-root').classList.toggle('is-heart', heart);
+  document.getElementById('btn-start').className = 'vb-tl';
+  const btnReset = document.getElementById('btn-reset');
+  btnReset.className = 'vb-tl vb-tl--vedlejsi';
+  btnReset.textContent = 'Vynulovat';
+  window.VBStranka.pripraveno();
+}
+
 const CONFETTI_COLORS = [
   '#059669',
   '#10b981',
@@ -483,6 +505,7 @@ function initNumericKeypad() {
 
 function formatStopwatchTime(ms) {
   const totalCentiseconds = Math.floor(ms / 10);
+  if (isPage) return `${(totalCentiseconds / 100).toFixed(2).replace('.', ',')} s`;
   const centiseconds = totalCentiseconds % 100;
   const totalSeconds = Math.floor(totalCentiseconds / 100);
   const seconds = totalSeconds % 60;
@@ -546,7 +569,8 @@ function createStopwatch({
 
   function updateControls() {
     const label = btnStart.querySelector('.action-btn__label');
-    if (label) label.textContent = running ? 'Zastavit' : 'Spustit';
+    if (isPage) label.textContent = running ? 'Stop' : elapsedMs > 0 ? 'Pokračovat' : 'Start';
+    else if (label) label.textContent = running ? 'Zastavit' : 'Spustit';
     else btnStart.textContent = running ? 'Zastavit' : 'Spustit';
     btnStart.classList.toggle('is-running', running);
   }
@@ -599,6 +623,7 @@ function createStopwatch({
   function onReset() {
     if (running) setRunning(false);
     elapsedMs = 0;
+    updateControls();
     laps.length = 0;
     if (pendulumAnswerEl) pendulumAnswerEl.value = '';
     if (heartAnswerEl) heartAnswerEl.value = '';
@@ -729,6 +754,7 @@ function initStopwatch() {
         indicatorControlEl,
         indicatorBtns,
       });
+      if (isPage) startPage(visualEl);
     })
     .catch((e) => {
       console.error(e);

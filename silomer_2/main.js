@@ -220,6 +220,9 @@ const GRAVITY_ENVIRONMENTS = {
 
 let gravityEnvironment = 'earth';
 
+/** Stránka Vividboardu (?stranka=tiha&predmet=…); rozvržení a stupnici dodá `startPage`. */
+let page = null;
+
 let progress = 0;
 let targetProgress = 0;
 let animating = false;
@@ -1345,6 +1348,7 @@ function getWeightElementClass(variant) {
 }
 
 function getWeightAriaLabel(spec) {
+  if (page) return `${page.name}, přetáhni na háček siloměru nebo sundej tažením pryč`;
   const massLabel = formatMassLabel(spec.massKg);
   if (spec.variant === 'dog') {
     return `Závaží pes ${massLabel}, přetáhni na háček siloměru nebo sundej tažením pryč`;
@@ -1368,6 +1372,7 @@ function getDockColumnIds(layout, column) {
 }
 
 function getWeightScale(massKg, variant) {
+  if (page) return page.objectScale;
   return massToScale(massKg) * getVariantSizeBoost(variant);
 }
 
@@ -1421,7 +1426,7 @@ function getSnappedWeightPosition(weight) {
   const offset = getWeightHookOffset(weight);
   return {
     x: hook.x - offset.x,
-    y: hook.y - offset.y + SNAP_ATTACH_OFFSET_Y,
+    y: hook.y - offset.y + (page ? stageWidthPx * 0.1 : SNAP_ATTACH_OFFSET_Y),
   };
 }
 
@@ -1440,6 +1445,10 @@ function canSnapWeight(weight) {
 
 function fitStage() {
   if (!stageEl || !playSurfaceEl || !sceneEl) return;
+  if (page) {
+    page.layout();
+    return;
+  }
 
   const workspaceEl = playSurfaceEl.parentElement;
   const workspaceStyle = workspaceEl ? getComputedStyle(workspaceEl) : null;
@@ -1572,6 +1581,7 @@ function getContentGroupMetrics(stageWidth = stageWidthPx) {
 }
 
 function getStageLeft(surfaceWidth, stageWidth = stageWidthPx) {
+  if (page) return page.stageLeft;
   const { left, groupWidth } = getContentGroupMetrics(stageWidth);
   const groupLeft = Math.max(0, (surfaceWidth - groupWidth) / 2);
   return groupLeft + left + LEFT_DOCK_GAP;
@@ -1685,6 +1695,7 @@ function updateLayers() {
 
   layoutForceReadout();
   layoutDogPanels();
+  page?.drawScale();
 }
 
 function isWeightVisible(weight) {
@@ -2126,11 +2137,101 @@ async function init() {
   const layer = mountAnimatedSvg(loadedText);
   silomerEl.appendChild(layer);
 
-  weights = WEIGHT_SPECS.map((spec) => createWeightElement(spec));
+  if (window.VBStranka?.aktivni) startPage();
+  weights = WEIGHT_SPECS.filter((spec) => !page || spec === page.spec).map((spec) => createWeightElement(spec));
 
   fitStage();
   updateLayers();
   updateUi();
+  if (page) window.VBStranka.pripraveno();
+}
+
+/**
+ * Stránka Vividboardu: vlevo jeden předmět, uprostřed siloměr, vpravo jeho stupnice zvětšená
+ * okolo ukazatele (na samotném siloměru by čísla nešla přečíst). Klíč drží Vividboard.
+ */
+function startPage() {
+  const objects = {
+    pejsek: ['dog-1.5', 'Pejsek'],
+    lahev: ['bottle-1', 'Lahev'],
+    auticko: ['car-0.8', 'Autíčko'],
+    kabelka: ['handbag-1.25', 'Kabelka'],
+  };
+  const [id, name] = objects[window.VBStranka.text('predmet', 'auticko')] ?? objects.auticko;
+  const spec = getWeightSpecById(id);
+  const graphic = getWeightGraphicForSpec(spec);
+  const TUBE_LEFT_VB_X = 19;
+  const TUBE_RIGHT_VB_X = 131;
+  const PAD = 8;
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+  playSurfaceEl.insertAdjacentHTML('afterbegin', '<svg class="page-scale" role="img" aria-label="Zvětšená stupnice siloměru v newtonech"></svg>');
+  const scaleEl = playSurfaceEl.querySelector('.page-scale');
+  const lens = { x: 0, w: 0, h: 0, unit: 0 };
+
+  page = {
+    spec,
+    name,
+    objectScale: 1,
+    stageLeft: 0,
+    layout() {
+      const w = window.innerWidth;
+      const h = window.innerHeight - 2 * PAD;
+      const ratio = Math.sqrt(graphic.width / graphic.height);
+      const size = Math.min(clamp(h * 0.2, 60, 105), (w * 0.32) / ratio);
+      const objectW = size * ratio;
+      // Siloměr je tak vysoký, aby se i natažený vešel i s předmětem.
+      const loadedHookVb = HOOK_LOADED_VB_Y + lerp(CARRIAGE_OFFSET_Y, 0, getTargetProgress(spec.massKg));
+      const px = (h - size / ratio) / (loadedHookVb + 20);
+      stageWidthPx = VIEW_BOX_WIDTH * px;
+      page.objectScale = objectW / (stageWidthPx * (graphic.width / WEIGHT_VIEW_BOX_WIDTH));
+
+      const gap = clamp(w * 0.07, 16, 70);
+      const tubeW = (TUBE_RIGHT_VB_X - TUBE_LEFT_VB_X) * px;
+      lens.w = clamp(w * 0.24, 112, 220);
+      lens.h = Math.min(loadedHookVb * px - 2 * PAD, 380);
+      lens.unit = clamp(lens.h / 5.5, 36, 60);
+      const left = Math.max(PAD, (w - (objectW + tubeW + lens.w + 2 * gap)) / 2);
+      page.stageLeft = left + objectW + gap - TUBE_LEFT_VB_X * px;
+      lens.x = left + objectW + tubeW + 2 * gap;
+
+      stageEl.style.width = `${stageWidthPx}px`;
+      stageEl.style.height = `${stageWidthPx * LOADED_ASPECT}px`;
+      layoutStageAnchor(stageWidthPx * LOADED_ASPECT);
+      weights.forEach((weight) => {
+        applyWeightSize(weight);
+        if (weight.state === 'docked') weight.pos = { x: left, y: PAD + HOOK_LOADED_VB_Y * px + CARRIAGE_OFFSET_Y * px };
+        else if (weight.state === 'mounted') weight.pos = getSnappedWeightPosition(weight);
+        else clampWeightPosition(weight);
+        applyWeightPosition(weight);
+      });
+    },
+    /** Výřez stupnice posunutý podle ukazatele; dílky po 0,5 N. */
+    drawScale() {
+      const { x, w, h, unit } = lens;
+      const px = stageWidthPx / VIEW_BOX_WIDTH;
+      const force = progress * MAX_FORCE_N;
+      const middle = h / 2;
+      const pointerY = getIndicatorVbY() * px;
+      const tubeRight = page.stageLeft + TUBE_RIGHT_VB_X * px;
+      const half = (middle / unit) * 19.4 * px;
+      const tip = Math.min(w * 0.55, w - 60);
+      let ticks = '';
+      for (let n = 0; n <= MAX_FORCE_N; n += 0.5) {
+        const y = middle + (n - force) * unit;
+        if (y < 18 || y > h - 18) continue;
+        const whole = n % 1 === 0;
+        ticks += `<path d="M${x} ${y}h${w * (whole ? 0.34 : 0.2)}" stroke="#FF8158" stroke-width="${whole ? 4 : 3}"/>`;
+        if (whole) ticks += `<text x="${x + w - 14}" y="${y}" text-anchor="end" dominant-baseline="central">${n} N</text>`;
+      }
+      scaleEl.innerHTML =
+        `<path d="M${tubeRight} ${pointerY - half}L${x} 14V${h - 14}L${tubeRight} ${pointerY + half}Z" fill="#dde4f0"/>` +
+        `<rect x="${x}" y="2" width="${w}" height="${h - 4}" rx="16" fill="#fff"/>${ticks}` +
+        `<path d="M${x} ${middle}h${tip - 8}" stroke="#EF3A50" stroke-width="4" stroke-linecap="round"/>` +
+        `<path d="M${x + tip} ${middle}l-14 -9v18z" fill="#EF3A50"/>` +
+        `<rect x="${x}" y="2" width="${w}" height="${h - 4}" rx="16" fill="none" stroke="#1D1D1B" stroke-width="4"/>`;
+    },
+  };
 }
 
 function handleResize() {

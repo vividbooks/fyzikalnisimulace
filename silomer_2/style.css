@@ -978,3 +978,44 @@ body.is-space-theme .silomer svg path[stroke="black"] {
     padding: 10px 18px;
   }
 }
+
+/* Stránka Vividboardu (?stranka=tiha): předmět, siloměr a jeho zvětšená stupnice. */
+.vb-stranka .setup-panel,
+.vb-stranka .scene-actions,
+.vb-stranka .space-backdrop,
+.vb-stranka .earth-grass,
+.vb-stranka .moon-surface,
+.vb-stranka .force-readout,
+.vb-stranka .dog-panels,
+.vb-stranka .silomer-scissors,
+.vb-stranka .silomer-scissors-hit,
+.vb-stranka #silomer-scale-numbers {
+  display: none !important;
+}
+
+.vb-stranka .scene {
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.vb-stranka .scene-workspace {
+  min-height: 0;
+  padding: 8px 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.vb-stranka .page-scale {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.vb-stranka .page-scale text {
+  fill: #4e5871;
+  font: 600 18px "Fenomen Sans", system-ui, sans-serif;
+}
