@@ -709,6 +709,17 @@
     .vb-stranka .sklenice-okurek--gfx { width: 20%; }
     .vb-stranka .bonbon--gfx { width: 14%; }
     .vb-stranka .zlata-cihla--gfx { width: 24%; }
+    /* Telefon na šířku: vedle vah jsou jen čtyři závaží v řadě. */
+    @media (max-width: 580px) and (min-aspect-ratio: 1 / 1) {
+      .vb-stranka .stage {
+        --vahy: min((100vh - 16px) * 160 / 167, 100vw - 234px);
+        gap: 8px 10px;
+        padding: 8px 6px;
+      }
+      .vb-stranka .weights-tray { grid-template-columns: repeat(4, 1fr); gap: 6px 2px; }
+      .vb-stranka .seznam-zavazi { font-size: 14px; }
+      .vb-stranka .sundat-zavazi { padding: 6px 10px; font-size: 14px; }
+    }
     @media (max-aspect-ratio: 1 / 1) {
       .vb-stranka .stage {
         --vahy: min((100vh - 146px) * 160 / 167, 68vw);
