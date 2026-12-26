@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Měření délky</title>
+  <script src="../shared/sim-stranka.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -1719,6 +1720,23 @@
       grid-column: 1 / -1;
       font-size: 1rem;
     }
+
+    /* Stránka Vividboardu (?stranka=delka): jen předmět a pravítko na průhledné ploše. */
+    .vb-stranka .app-root { min-height: 0; height: 100%; padding: 0; background: transparent; }
+    .vb-stranka .left-panel,
+    .vb-stranka .workspace-loupe-btn--stage { display: none; }
+    .vb-stranka .workspace { margin: 0; width: 100%; height: 100%; min-height: 0; padding: 0; }
+    .vb-stranka .board-stage { border-radius: 0; background: transparent; }
+    .vb-stranka .app-root[data-app-mode="measure"] #board { background: transparent; cursor: default; }
+    /* Předměty a pravítko mají společné měřítko; zmenšuje je jen přiblížení plochy. */
+    .vb-stranka .ruler-visual,
+    .vb-stranka .ruler-visual svg.ruler-graphic,
+    .vb-stranka .ruler-outer img,
+    .vb-stranka .pencil-outer img,
+    .vb-stranka .creditcard-outer img,
+    .vb-stranka .cucumbers-outer img { max-width: none; }
+    .vb-stranka .je-pryc { display: none !important; }
+
   </style>
 </head>
 <body>
@@ -5176,6 +5194,66 @@
 
         applyCucumbersLayout();
       });
+
+      /** Stránka Vividboardu: jeden předmět a pravítko, obojí co největší. Klíč drží Vividboard. */
+      function startPage() {
+        var wanted = VBStranka.text("predmet", "pencil");
+        var touched = false;
+        var rulerBox = document.getElementById("rulerVisual");
+        var objects = {
+          pencil: { shell: pencilShell, outer: pencilOuter, move: function (dx, dy) { pencilPx += dx; pencilPy += dy; applyPencilLayout(); } },
+          card: { shell: creditCardShell, outer: creditCardOuter, move: function (dx, dy) { creditPx += dx; creditPy += dy; applyCreditLayout(); } },
+          jar: { shell: cucumbersShell, outer: cucumbersOuter, move: function (dx, dy) { cucumbersPx += dx; cucumbersPy += dy; applyCucumbersLayout(); } },
+        };
+        var object = objects[wanted] || objects.pencil;
+        Object.keys(objects).forEach(function (key) {
+          objects[key].shell.classList.toggle("je-pryc", objects[key] !== object);
+        });
+
+        /** Posune předmět tak, aby měl střed v daném bodě plochy (v px okna). */
+        function center(el, move, x, y) {
+          var r = el.getBoundingClientRect();
+          move((x - (r.left + r.width / 2)) / boardZoom, (y - (r.top + r.height / 2)) / boardZoom);
+        }
+        function arrange() {
+          var bw = board.clientWidth;
+          var bh = board.clientHeight;
+          if (!bw || !bh) return;
+          var stage = board.getBoundingClientRect();
+          var upright = object === objects.jar;
+          thetaDeg = upright ? -90 : 0;
+          boardPanX = 0;
+          boardPanY = 0;
+          boardZoom = 1;
+          syncAfterZoomChange();
+          var obj = object.outer.getBoundingClientRect();
+          var ruler = rulerBox.getBoundingClientRect();
+          var gap = 28;
+          // Vedle sebe u sklenice (měří se na výšku), jinak pod sebou. Pravítko si žák přiloží sám.
+          var w = upright ? obj.width + gap + ruler.width : Math.max(obj.width, ruler.width);
+          var h = upright ? Math.max(obj.height, ruler.height) : obj.height + gap + ruler.height;
+          boardZoom = Math.min(2.4, (bw - 36) / w, (bh - 36) / h);
+          syncAfterZoomChange();
+          var z = boardZoom;
+          var cx = stage.left + bw / 2;
+          var cy = stage.top + bh / 2;
+          var moveRuler = function (dx, dy) { bx += dx; by += dy; applyLayout(); };
+          if (upright) {
+            center(object.outer, object.move, cx - ((gap + ruler.width) * z) / 2, cy);
+            center(rulerBox, moveRuler, cx + ((gap + obj.width) * z) / 2, cy);
+          } else {
+            center(object.outer, object.move, cx, cy - ((gap + ruler.height) * z) / 2);
+            center(rulerBox, moveRuler, cx, cy + ((gap + obj.height) * z) / 2);
+          }
+        }
+        board.addEventListener("pointerdown", function () { touched = true; }, true);
+        new ResizeObserver(function () { if (!touched) arrange(); }).observe(board);
+        window.setTimeout(function () { arrange(); VBStranka.pripraveno(); }, 60);
+      }
+      if (window.VBStranka && VBStranka.aktivni) {
+        if (document.readyState === "complete") startPage();
+        else window.addEventListener("load", startPage);
+      }
     })();
   </script>
   <script src="../shared/sim-qr.js"></script>
