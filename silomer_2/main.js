@@ -1169,7 +1169,9 @@ function verifyDogWeightInput() {
 
   const targetWeightN = quizWeight.massKg * getGravityNPerKg();
   const unitOk = parsed.unit === getExpectedQuizUnit('weight');
-  if (unitOk && Math.abs(parsed.value - targetWeightN) < 0.1) {
+  const weightOk = unitOk && Math.abs(parsed.value - targetWeightN) < 0.1;
+  reportForceTaskAnswer(quizWeight.variant, 'tiha', weightOk, dogWeightInputEl?.value, `${targetWeightN} N`);
+  if (weightOk) {
     if (dogWeightInputEl) {
       dogWeightInputEl.value = formatQuizAnswerWithUnit(parsed.numericText, parsed.unit);
     }
@@ -1192,7 +1194,9 @@ function verifyDogMassInput() {
   }
 
   const massKg = convertQuizMassToKg(parsed.value, parsed.unit);
-  if (massKg !== null && Math.abs(massKg - quizWeight.massKg) < 0.05) {
+  const massOk = massKg !== null && Math.abs(massKg - quizWeight.massKg) < 0.05;
+  reportForceTaskAnswer(quizWeight.variant, 'hmotnost', massOk, dogMassInputEl?.value, `${quizWeight.massKg} kg`);
+  if (massOk) {
     if (dogMassInputEl) {
       dogMassInputEl.value = formatQuizAnswerWithUnit(parsed.numericText, parsed.unit);
     }
@@ -1202,6 +1206,43 @@ function verifyDogMassInput() {
   }
 
   showDogMassFeedback('To není správně. Zkus to znovu.', 'error');
+}
+
+/**
+ * Režim úkolu (?ukol=tiha): čtyři předměty na Zemi, u každého tíha a hmotnost
+ * (8 položek). Přepínání prostředí je v úkolu skryté.
+ */
+const FORCE_TASK_ITEMS = [
+  ['dog', 'pejsek'],
+  ['bottle', 'lahev'],
+  ['car', 'autíčko'],
+  ['handbag', 'kabelka'],
+];
+const forceTask =
+  window.VBUkol && window.VBUkol.je('tiha', true)
+    ? window.VBUkol.start({
+        sim: 'silomer_2',
+        ukol: 'tiha',
+        nazev: 'Tíha a hmotnost předmětů',
+        polozky: FORCE_TASK_ITEMS.flatMap(([variant, name]) => [
+          { id: `${variant}-tiha`, nazev: `${name} – tíha` },
+          { id: `${variant}-hmotnost`, nazev: `${name} – hmotnost` },
+        ]),
+        popisVysledku: () => 'hodnot určeno správně napoprvé',
+      })
+    : null;
+if (forceTask) {
+  document.getElementById('gravity-switch')?.closest('.sim-card, .panel-card, section, .panel-section')?.setAttribute('data-ukol-skryt', '');
+  document.getElementById('gravity-switch')?.setAttribute('data-ukol-skryt', '');
+}
+
+function reportForceTaskAnswer(variant, kind, correct, answer, expected) {
+  if (!forceTask) return;
+  forceTask.odpoved(`${variant}-${kind}`, {
+    spravne: correct,
+    odpoved: String(answer ?? '').trim(),
+    spravna: expected,
+  });
 }
 
 function getMountedQuizWeight() {

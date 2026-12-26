@@ -1068,6 +1068,8 @@ function verifyAreaAnswer() {
 
   const expected = convertAreaFromDm2(getCanvasAreaDm2(), parsed.unit);
   const isCorrect = Math.abs(parsed.value - expected) < 0.001;
+  reportShapeTask(isCorrect, areaValueInput.value, `${String(expected).replace(".", ",")} ${parsed.unit}`);
+
 
   if (isCorrect) {
     areaAnswerRow.classList.add("is-correct");
@@ -1128,7 +1130,63 @@ modeRectangleBtn.addEventListener("click", () => {
   }
 });
 modeFreeBtn.addEventListener("click", enterFreeSurfaceMode);
-randomCanvasBtn.addEventListener("click", generateRandomCanvas);
+randomCanvasBtn.addEventListener("click", () => {
+  if (shapeTask) {
+    if (!shapeTaskSolved || shapeTaskIndex >= SHAPE_TASK_COUNT) return;
+    shapeTaskIndex += 1;
+    shapeTaskSolved = false;
+  }
+  generateRandomCanvas();
+  syncShapeTaskButton();
+});
+
+/**
+ * Režim úkolu (?ukol=obdelnik&pocet=3): pevný počet náhodných zadání po sobě.
+ * Rozměry zadání jsou zamčené; další zadání se odemkne po správné odpovědi.
+ */
+const shapeTaskApi = window.VBUkol && window.VBUkol.je("obdelnik", true) ? window.VBUkol : null;
+const SHAPE_TASK_COUNT = shapeTaskApi ? shapeTaskApi.cislo("pocet", 3, 1, 10) : 0;
+const shapeTask = shapeTaskApi
+  ? shapeTaskApi.start({
+      sim: "obsah",
+      ukol: "obdelnik",
+      nazev: "Urči obsah obdélníku",
+      polozky: SHAPE_TASK_COUNT,
+      popisVysledku: () => "obsahů určeno správně napoprvé",
+    })
+  : null;
+let shapeTaskIndex = 1;
+let shapeTaskSolved = false;
+
+function reportShapeTask(isCorrect, answer, expected) {
+  if (!shapeTask) return;
+  shapeTask.odpoved(String(shapeTaskIndex), {
+    spravne: isCorrect,
+    odpoved: String(answer).trim(),
+    spravna: expected,
+  });
+  if (isCorrect) {
+    shapeTaskSolved = true;
+    syncShapeTaskButton();
+  }
+}
+
+function syncShapeTaskButton() {
+  if (!shapeTask) return;
+  const last = shapeTaskIndex >= SHAPE_TASK_COUNT;
+  randomCanvasBtn.textContent = "Další obdélník";
+  randomCanvasBtn.disabled = !shapeTaskSolved || last;
+  randomCanvasBtn.style.visibility = last ? "hidden" : "visible";
+}
+
+if (shapeTask) {
+  document.getElementById("mode-free-btn")?.parentElement?.setAttribute("data-ukol-skryt", "");
+  document.querySelectorAll("#canvas-width, #canvas-height, .step-btn[data-dim-input]").forEach((el) => {
+    el.disabled = true;
+  });
+  generateRandomCanvas();
+  syncShapeTaskButton();
+}
 zoomSlider.addEventListener("input", () => {
   setFreeZoom(Number(zoomSlider.value) / 100);
 });

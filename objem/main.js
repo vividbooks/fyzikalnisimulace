@@ -1693,6 +1693,8 @@ function verifyVolumeAnswer() {
 
   const expected = convertVolumeFromCm3(getCuboidVolumeCm3(), parsed.unit);
   const isCorrect = Math.abs(parsed.value - expected) < 0.001;
+  reportShapeTask(isCorrect, volumeValueInput.value, `${String(expected).replace(".", ",")} ${parsed.unit}`);
+
 
   if (isCorrect) {
     volumeAnswerRow.classList.add("is-correct");
@@ -1754,7 +1756,63 @@ modeCuboidBtn.addEventListener("click", () => {
   }
 });
 modeFreeBtn.addEventListener("click", enterFreeSurfaceMode);
-newCuboidBtn.addEventListener("click", generateRandomCuboid);
+newCuboidBtn.addEventListener("click", () => {
+  if (shapeTask) {
+    if (!shapeTaskSolved || shapeTaskIndex >= SHAPE_TASK_COUNT) return;
+    shapeTaskIndex += 1;
+    shapeTaskSolved = false;
+  }
+  generateRandomCuboid();
+  syncShapeTaskButton();
+});
+
+/**
+ * Režim úkolu (?ukol=kvadr&pocet=3): pevný počet náhodných zadání po sobě.
+ * Rozměry zadání jsou zamčené; další zadání se odemkne po správné odpovědi.
+ */
+const shapeTaskApi = window.VBUkol && window.VBUkol.je("kvadr", true) ? window.VBUkol : null;
+const SHAPE_TASK_COUNT = shapeTaskApi ? shapeTaskApi.cislo("pocet", 3, 1, 10) : 0;
+const shapeTask = shapeTaskApi
+  ? shapeTaskApi.start({
+      sim: "objem",
+      ukol: "kvadr",
+      nazev: "Urči objem kvádru",
+      polozky: SHAPE_TASK_COUNT,
+      popisVysledku: () => "objemů určeno správně napoprvé",
+    })
+  : null;
+let shapeTaskIndex = 1;
+let shapeTaskSolved = false;
+
+function reportShapeTask(isCorrect, answer, expected) {
+  if (!shapeTask) return;
+  shapeTask.odpoved(String(shapeTaskIndex), {
+    spravne: isCorrect,
+    odpoved: String(answer).trim(),
+    spravna: expected,
+  });
+  if (isCorrect) {
+    shapeTaskSolved = true;
+    syncShapeTaskButton();
+  }
+}
+
+function syncShapeTaskButton() {
+  if (!shapeTask) return;
+  const last = shapeTaskIndex >= SHAPE_TASK_COUNT;
+  newCuboidBtn.textContent = "Další kvádr";
+  newCuboidBtn.disabled = !shapeTaskSolved || last;
+  newCuboidBtn.style.visibility = last ? "hidden" : "visible";
+}
+
+if (shapeTask) {
+  document.getElementById("mode-free-btn")?.parentElement?.setAttribute("data-ukol-skryt", "");
+  document.querySelectorAll("#cuboid-width, #cuboid-depth, #cuboid-height, .step-btn[data-dim-input]").forEach((el) => {
+    el.disabled = true;
+  });
+  generateRandomCuboid();
+  syncShapeTaskButton();
+}
 zoomSlider.addEventListener("input", () => {
   setFreeZoom(Number(zoomSlider.value) / 100);
 });

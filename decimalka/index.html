@@ -934,6 +934,7 @@
   </div>
 </div>
 
+    <script src="../shared/sim-ukol.js"></script>
     <script>
     (function () {
       const SVGNS = "http://www.w3.org/2000/svg";
@@ -1366,7 +1367,26 @@
         applyMassVerifyPanelClasses(ok ? "mass-verify-panel--correct" : "mass-verify-panel--wrong");
         verifyMassResult.dataset.status = ok ? "ok" : "wrong";
         verifyMassResult.textContent = ok ? "Správně!" : ":(";
+        if (massTask) {
+          massTask.odpoved(selected.id, {
+            spravne: ok,
+            odpoved: `${verifyMassInput.value} kg`,
+            spravna: `${String(selected.massKg).replace(".", ",")} kg`,
+          });
+        }
       }
+
+      /** Režim úkolu (?ukol=vazeni): zvaž na decimálce všechny čtyři předměty. */
+      const massTask =
+        window.VBUkol && window.VBUkol.je("vazeni", true)
+          ? window.VBUkol.start({
+              sim: "decimalka",
+              ukol: "vazeni",
+              nazev: "Zvaž předměty na decimálce",
+              polozky: OBJECTS.map((obj) => ({ id: obj.id, nazev: obj.label || obj.name || obj.id })),
+              popisVysledku: () => "předmětů zváženo správně napoprvé",
+            })
+          : null;
 
       const tableKeypadOverlay = document.getElementById("tableKeypadOverlay");
       const tableKeypadTitle = document.getElementById("tableKeypadTitle");

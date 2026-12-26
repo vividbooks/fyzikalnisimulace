@@ -928,6 +928,7 @@
   </div>
 </div>
 
+  <script src="../shared/sim-ukol.js"></script>
   <script>
     (function () {
       const stage = document.getElementById("stage");
@@ -1807,6 +1808,37 @@
         verifyMassResult.textContent = ok
           ? `Správně — jsi v toleranci ± ${VERIFY_TOLERANCE_G.toLocaleString("cs-CZ")} g.`
           : ":(";
+        if (massTask) {
+          massTask.odpoved(verifySelectedObject, {
+            spravne: ok,
+            odpoved: `${verifyMassInput.value} g`,
+            spravna: `${String(truth).replace(".", ",")} g`,
+          });
+        }
+      }
+
+      /** Režim úkolu (?ukol=vazeni): zvaž všech pět předmětů. */
+      const massTask =
+        window.VBUkol && window.VBUkol.je("vazeni", true)
+          ? window.VBUkol.start({
+              sim: "mereni_hmotnost",
+              ukol: "vazeni",
+              nazev: "Zvaž předměty",
+              polozky: [
+                { id: "apple", nazev: "Jablko" },
+                { id: "rohlik", nazev: "Rohlík" },
+                { id: "skleniceOkurek", nazev: "Sklenice okurek" },
+                { id: "bonbon", nazev: "Bonbón" },
+                { id: "zlataCihla", nazev: "Zlatá cihla" },
+              ],
+              popisVysledku: () => "předmětů zváženo správně napoprvé",
+            })
+          : null;
+      if (massTask) {
+        // Popisky obrázků jinak prozrazují hmotnost.
+        document.querySelectorAll("img[alt]").forEach((img) => {
+          img.alt = img.alt.replace(/\s+[\d,.]+\s*g$/, "");
+        });
       }
 
       const tableKeypadOverlay = document.getElementById("tableKeypadOverlay");

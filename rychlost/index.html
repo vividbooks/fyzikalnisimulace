@@ -1265,6 +1265,7 @@
   </div>
 </div>
 
+<script src="../shared/sim-ukol.js"></script>
 <script>
   const NS = 'http://www.w3.org/2000/svg';
   const TW = 648;
@@ -2057,6 +2058,55 @@
     } else {
       showGraphVerifyMessage('Graf zatím neodpovídá pohybu psa. Zkus body upravit.', false);
     }
+    reportGraphTask(maxErr <= tolerance, maxErr);
+  }
+
+  /**
+   * Režim úkolu (?ukol=graf): zanes do grafu rovnoměrný a pak zpomalený pohyb psa.
+   * Přepínání režimu a druhu pohybu je v úkolu skryté.
+   */
+  const GRAPH_TASK_MOTIONS = ['uniform', 'decelerated'];
+  const graphTask =
+    window.VBUkol && window.VBUkol.je('graf', true)
+      ? window.VBUkol.start({
+          sim: 'rychlost',
+          ukol: 'graf',
+          nazev: 'Zanes pohyb psa do grafu',
+          polozky: [
+            { id: 'uniform', nazev: 'Rovnoměrný pohyb' },
+            { id: 'decelerated', nazev: 'Zpomalený pohyb' },
+          ],
+          popisVysledku: () => 'grafů správně na první ověření',
+          prodlevaKonce: 2600,
+        })
+      : null;
+  let graphTaskAdvanceTimer = 0;
+
+  function reportGraphTask(ok, maxErr) {
+    if (!graphTask) return;
+    const current = motionMode;
+    graphTask.odpoved(current, {
+      spravne: ok,
+      odpoved: `největší odchylka ${maxErr.toFixed(1).replace('.', ',')} m`,
+    });
+    if (!ok) return;
+    const next = GRAPH_TASK_MOTIONS[GRAPH_TASK_MOTIONS.indexOf(current) + 1];
+    if (!next) return;
+    window.clearTimeout(graphTaskAdvanceTimer);
+    graphTaskAdvanceTimer = window.setTimeout(() => {
+      document.querySelector(`[data-motion="${next}"]`)?.click();
+      setCreateGraphMode(true);
+    }, 2600);
+  }
+
+  function startGraphTask() {
+    if (!graphTask) return;
+    document.querySelector('[data-sim-mode]')?.parentElement?.setAttribute('data-ukol-skryt', '');
+    document.querySelector('.motion-setup')?.setAttribute('data-ukol-skryt', '');
+    if (motionMode !== GRAPH_TASK_MOTIONS[0]) {
+      document.querySelector(`[data-motion="${GRAPH_TASK_MOTIONS[0]}"]`)?.click();
+    }
+    setCreateGraphMode(true);
   }
 
   function updateFitCurveControls() {
@@ -2776,7 +2826,7 @@
   document.querySelector('.viz-column')?.addEventListener('pointerdown', dismissHintOnInteract);
   document.querySelector('.setup-panel')?.addEventListener('pointerdown', dismissHintOnInteract);
 
-  if (isPageReload()) {
+  if (isPageReload() || (window.VBUkol && window.VBUkol.aktivni)) {
     sessionStorage.removeItem(SETTINGS_STORAGE_KEY);
   } else {
     restorePanelSettings();
@@ -2790,6 +2840,7 @@
   updateTimeStepButtons();
   updateAxisStepButtons();
   resetDog();
+  startGraphTask();
 </script>
   <script src="../shared/sim-qr.js"></script>
 </body>

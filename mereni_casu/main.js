@@ -166,6 +166,28 @@ const PERIOD_ANSWERS = {
 
 const PERIOD_TOLERANCE = 0.1;
 
+/** Režim úkolu (?ukol=stopky): změř stopkami dobu kyvu kyvadla a tepu srdce. */
+const periodTask =
+  window.VBUkol && window.VBUkol.je('stopky', true)
+    ? window.VBUkol.start({
+        sim: 'mereni_casu',
+        ukol: 'stopky',
+        nazev: 'Měření stopkami',
+        polozky: [
+          { id: 'pendulum', nazev: 'Doba kyvu kyvadla' },
+          { id: 'heart', nazev: 'Doba jednoho tepu' },
+        ],
+        popisVysledku: () => 'měření správně napoprvé',
+      })
+    : null;
+
+function startPeriodTask() {
+  if (!periodTask) return;
+  const modeSwitch = document.querySelector('.mode-switch');
+  modeSwitch?.querySelector('[data-mode="stopwatch"]')?.click();
+  modeSwitch?.setAttribute('data-ukol-skryt', '');
+}
+
 const CONFETTI_COLORS = [
   '#059669',
   '#10b981',
@@ -252,7 +274,16 @@ function verifyPeriodAnswer(input, answerRow, feedbackEl) {
     return 'wrong';
   }
 
-  if (Math.abs(raw - correctValue) <= PERIOD_TOLERANCE + 1e-10) {
+  const periodOk = Math.abs(raw - correctValue) <= PERIOD_TOLERANCE + 1e-10;
+  if (periodTask) {
+    periodTask.odpoved(key, {
+      spravne: periodOk,
+      odpoved: `${input.value} s`,
+      spravna: `${String(correctValue).replace('.', ',')} s`,
+    });
+  }
+
+  if (periodOk) {
     answerRow?.classList.add('is-correct');
     feedbackEl.classList.add('is-correct');
     feedbackEl.textContent = 'Správně! ± 0,1 s';
@@ -706,6 +737,7 @@ function initStopwatch() {
 
 initModeSwitch();
 initStopwatch();
+startPeriodTask();
 updateHint();
 
 const hourglasses = [];

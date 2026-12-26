@@ -2595,6 +2595,22 @@
       `;
     }
 
+    /**
+     * Režim úkolu (docs/ZADAVANI.md): když adresa nese ?ukol=…, předá se celý
+     * dotaz dál do složky simulace. Funguje pro …/?ukol=kviz#/sim/paka
+     * i …/#/sim/paka?ukol=kviz. Bez parametru ukol vrací prázdný řetězec.
+     */
+    function simTaskQuery() {
+      const fromHash = (location.hash || "").split("?")[1] || "";
+      const raw = fromHash || (location.search || "").replace(/^\?/, "");
+      if (!raw) return "";
+      try {
+        return new URLSearchParams(raw).has("ukol") ? "?" + raw : "";
+      } catch (_) {
+        return "";
+      }
+    }
+
     function parseSimFromHash() {
       const h = (location.hash || "").replace(/^#\/?/, "");
       const m = h.match(/^sim\/([^/?#]+)/);
@@ -2619,321 +2635,321 @@
       useEffect(() => {
         if (simId === "michani-barev") {
           try {
-            window.location.replace(new URL("michani-barev/", window.location.href).href);
+            window.location.replace(new URL("michani-barev/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("michani-barev/");
+            window.location.replace("michani-barev/" + simTaskQuery());
           }
           return;
         }
         if (simId === "hydrostatika") {
           try {
-            window.location.replace(new URL("hydrostatika/", window.location.href).href);
+            window.location.replace(new URL("hydrostatika/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("hydrostatika/");
+            window.location.replace("hydrostatika/" + simTaskQuery());
           }
           return;
         }
         if (simId === "vztlakova") {
           try {
-            window.location.replace(new URL("vztlakova-sila.html", window.location.href).href);
+            window.location.replace(new URL("vztlakova-sila.html" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("vztlakova-sila.html");
+            window.location.replace("vztlakova-sila.html" + simTaskQuery());
           }
           return;
         }
         if (simId === "paka") {
           try {
-            window.location.replace(new URL("paka/", window.location.href).href);
+            window.location.replace(new URL("paka/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("paka/");
+            window.location.replace("paka/" + simTaskQuery());
           }
           return;
         }
         if (simId === "kladkostroj") {
           try {
-            window.location.replace(new URL("kladkostroj/", window.location.href).href);
+            window.location.replace(new URL("kladkostroj/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("kladkostroj/");
+            window.location.replace("kladkostroj/" + simTaskQuery());
           }
           return;
         }
         if (simId === "teziste") {
           try {
-            window.location.replace(new URL("teziste/", window.location.href).href);
+            window.location.replace(new URL("teziste/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("teziste/");
+            window.location.replace("teziste/" + simTaskQuery());
           }
           return;
         }
         if (simId === "skladani_sil") {
           try {
-            window.location.replace(new URL("skladani_sil/", window.location.href).href);
+            window.location.replace(new URL("skladani_sil/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("skladani_sil/");
+            window.location.replace("skladani_sil/" + simTaskQuery());
           }
           return;
         }
         if (simId === "silomer_2") {
           try {
-            window.location.replace(new URL("silomer_2/", window.location.href).href);
+            window.location.replace(new URL("silomer_2/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("silomer_2/");
+            window.location.replace("silomer_2/" + simTaskQuery());
           }
           return;
         }
         if (simId === "tlak") {
           try {
-            window.location.replace(new URL("tlak/", window.location.href).href);
+            window.location.replace(new URL("tlak/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("tlak/");
+            window.location.replace("tlak/" + simTaskQuery());
           }
           return;
         }
         if (simId === "treni") {
           try {
-            window.location.replace(new URL("treni/", window.location.href).href);
+            window.location.replace(new URL("treni/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("treni/");
+            window.location.replace("treni/" + simTaskQuery());
           }
           return;
         }
         if (simId === "hra_newton") {
           try {
-            window.location.replace(new URL("hra_newton/", window.location.href).href);
+            window.location.replace(new URL("hra_newton/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("hra_newton/");
+            window.location.replace("hra_newton/" + simTaskQuery());
           }
           return;
         }
         if (simId === "graf_pohyb") {
           try {
-            window.location.replace(new URL("graf-pohybu/", window.location.href).href);
+            window.location.replace(new URL("graf-pohybu/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("graf-pohybu/");
+            window.location.replace("graf-pohybu/" + simTaskQuery());
           }
           return;
         }
         if (simId === "obsah") {
           try {
-            window.location.replace(new URL("obsah/", window.location.href).href);
+            window.location.replace(new URL("obsah/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("obsah/");
+            window.location.replace("obsah/" + simTaskQuery());
           }
           return;
         }
         if (simId === "objem") {
           try {
-            window.location.replace(new URL("objem/", window.location.href).href);
+            window.location.replace(new URL("objem/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("objem/");
+            window.location.replace("objem/" + simTaskQuery());
           }
           return;
         }
         if (simId === "graf") {
           try {
-            window.location.replace(new URL("graf/", window.location.href).href);
+            window.location.replace(new URL("graf/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("graf/");
+            window.location.replace("graf/" + simTaskQuery());
           }
           return;
         }
         if (simId === "rychlost") {
           try {
-            window.location.replace(new URL("rychlost/", window.location.href).href);
+            window.location.replace(new URL("rychlost/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("rychlost/");
+            window.location.replace("rychlost/" + simTaskQuery());
           }
           return;
         }
         if (simId === "auto_jizda") {
           try {
-            window.location.replace(new URL("auto-jizda/", window.location.href).href);
+            window.location.replace(new URL("auto-jizda/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("auto-jizda/");
+            window.location.replace("auto-jizda/" + simTaskQuery());
           }
           return;
         }
         if (simId === "druhy_pohybu") {
           try {
-            window.location.replace(new URL("druhy-pohybu/", window.location.href).href);
+            window.location.replace(new URL("druhy-pohybu/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("druhy-pohybu/");
+            window.location.replace("druhy-pohybu/" + simTaskQuery());
           }
           return;
         }
         if (simId === "stlacovani_latek") {
           try {
-            window.location.replace(new URL("stlacovani-latek/", window.location.href).href);
+            window.location.replace(new URL("stlacovani-latek/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("stlacovani-latek/");
+            window.location.replace("stlacovani-latek/" + simTaskQuery());
           }
           return;
         }
         if (simId === "hustota") {
           try {
-            window.location.replace(new URL("hustota/", window.location.href).href);
+            window.location.replace(new URL("hustota/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("hustota/");
+            window.location.replace("hustota/" + simTaskQuery());
           }
           return;
         }
         if (simId === "teplota") {
           try {
-            window.location.replace(new URL("teplota/", window.location.href).href);
+            window.location.replace(new URL("teplota/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("teplota/");
+            window.location.replace("teplota/" + simTaskQuery());
           }
           return;
         }
         if (simId === "skutecny_obraz") {
           try {
-            window.location.replace(new URL("skutecny-obraz/", window.location.href).href);
+            window.location.replace(new URL("skutecny-obraz/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("skutecny-obraz/");
+            window.location.replace("skutecny-obraz/" + simTaskQuery());
           }
           return;
         }
         if (simId === "cocky") {
           try {
-            window.location.replace(new URL("cocky/", window.location.href).href);
+            window.location.replace(new URL("cocky/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("cocky/");
+            window.location.replace("cocky/" + simTaskQuery());
           }
           return;
         }
         if (simId === "optika_geometrie") {
           try {
-            window.location.replace(new URL("optika_geometrie/rysovani-app/", window.location.href).href);
+            window.location.replace(new URL("optika_geometrie/rysovani-app/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("optika_geometrie/rysovani-app/");
+            window.location.replace("optika_geometrie/rysovani-app/" + simTaskQuery());
           }
           return;
         }
         if (simId === "videni") {
           try {
-            window.location.replace(new URL("videni/", window.location.href).href);
+            window.location.replace(new URL("videni/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("videni/");
+            window.location.replace("videni/" + simTaskQuery());
           }
           return;
         }
         if (simId === "mereni_delka") {
           try {
-            window.location.replace(new URL("mereni_delka/", window.location.href).href);
+            window.location.replace(new URL("mereni_delka/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("mereni_delka/");
+            window.location.replace("mereni_delka/" + simTaskQuery());
           }
           return;
         }
         if (simId === "mereni_hmotnost") {
           try {
-            window.location.replace(new URL("mereni_hmotnost/", window.location.href).href);
+            window.location.replace(new URL("mereni_hmotnost/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("mereni_hmotnost/");
+            window.location.replace("mereni_hmotnost/" + simTaskQuery());
           }
           return;
         }
         if (simId === "mereni_casu") {
           try {
-            window.location.replace(new URL("mereni_casu/", window.location.href).href);
+            window.location.replace(new URL("mereni_casu/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("mereni_casu/");
+            window.location.replace("mereni_casu/" + simTaskQuery());
           }
           return;
         }
         if (simId === "tepelna_kapacita") {
           try {
-            window.location.replace(new URL("tepelna_kapacita/", window.location.href).href);
+            window.location.replace(new URL("tepelna_kapacita/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("tepelna_kapacita/");
+            window.location.replace("tepelna_kapacita/" + simTaskQuery());
           }
           return;
         }
         if (simId === "tepelna_kapacita_puvodni") {
           try {
-            window.location.replace(new URL("tepelna_kapacita_puvodni/", window.location.href).href);
+            window.location.replace(new URL("tepelna_kapacita_puvodni/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("tepelna_kapacita_puvodni/");
+            window.location.replace("tepelna_kapacita_puvodni/" + simTaskQuery());
           }
           return;
         }
         if (simId === "pascaluv_zakon") {
           try {
-            window.location.replace(new URL("pascaluv-zakon/", window.location.href).href);
+            window.location.replace(new URL("pascaluv-zakon/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("pascaluv-zakon/");
+            window.location.replace("pascaluv-zakon/" + simTaskQuery());
           }
           return;
         }
         if (simId === "decimalka") {
           try {
-            window.location.replace(new URL("decimalka/", window.location.href).href);
+            window.location.replace(new URL("decimalka/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("decimalka/");
+            window.location.replace("decimalka/" + simTaskQuery());
           }
           return;
         }
         if (simId === "ton") {
           try {
-            window.location.replace(new URL("ton/", window.location.href).href);
+            window.location.replace(new URL("ton/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("ton/");
+            window.location.replace("ton/" + simTaskQuery());
           }
           return;
         }
         if (simId === "reverse") {
           try {
-            window.location.replace(new URL("reverse/", window.location.href).href);
+            window.location.replace(new URL("reverse/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("reverse/");
+            window.location.replace("reverse/" + simTaskQuery());
           }
           return;
         }
         if (simId === "premeny_energie") {
           try {
-            window.location.replace(new URL("premeny-energie/", window.location.href).href);
+            window.location.replace(new URL("premeny-energie/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("premeny-energie/");
+            window.location.replace("premeny-energie/" + simTaskQuery());
           }
           return;
         }
         if (simId === "pretlak_podtlak") {
           try {
-            window.location.replace(new URL("pretlak-a-podtlak/", window.location.href).href);
+            window.location.replace(new URL("pretlak-a-podtlak/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("pretlak-a-podtlak/");
+            window.location.replace("pretlak-a-podtlak/" + simTaskQuery());
           }
           return;
         }
         if (simId === "hydraulicke_zarizeni") {
           try {
-            window.location.replace(new URL("hydraulicke-zarizeni/", window.location.href).href);
+            window.location.replace(new URL("hydraulicke-zarizeni/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("hydraulicke-zarizeni/");
+            window.location.replace("hydraulicke-zarizeni/" + simTaskQuery());
           }
           return;
         }
         if (simId === "plavani_potapeni") {
           try {
-            window.location.replace(new URL("plavani-a-potapeni/", window.location.href).href);
+            window.location.replace(new URL("plavani-a-potapeni/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("plavani-a-potapeni/");
+            window.location.replace("plavani-a-potapeni/" + simTaskQuery());
           }
           return;
         }
         if (simId === "kineticka_energie") {
           try {
-            window.location.replace(new URL("kineticka-energie/", window.location.href).href);
+            window.location.replace(new URL("kineticka-energie/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("kineticka-energie/");
+            window.location.replace("kineticka-energie/" + simTaskQuery());
           }
           return;
         }
         if (simId === "potencialni_energie") {
           try {
-            window.location.replace(new URL("potencialni_energie/", window.location.href).href);
+            window.location.replace(new URL("potencialni_energie/" + simTaskQuery(), window.location.href).href);
           } catch (_) {
-            window.location.replace("potencialni_energie/");
+            window.location.replace("potencialni_energie/" + simTaskQuery());
           }
           return;
         }
