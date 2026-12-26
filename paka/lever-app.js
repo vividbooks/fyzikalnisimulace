@@ -27,23 +27,45 @@
       baseInner: "#334155",
       hole: "#ffffff",
       holeOccupied: "#be123c",
-      holeLabelMuted: "#64748b",
+      holeLabelMuted: window.VBStranka?.aktivni ? "#4e5871" : "#64748b",
       weight: "#64748b",
     };
 
-    const SLOTS = 10;
+    /**
+     * Stránka Vividboardu (?stranka=rovnovaha): vlevo visí pevná závaží, žák vyrovná pravou stranu.
+     *   vlevo=4x3   čtyři závaží na třetím dílku
+     *   dilek=6     vpravo se věší jen na šestý dílek, žák volí počet závaží
+     *   pocet=2     vpravo visí dvě závaží na jednom místě, žák volí dílek
+     *   volna=1     páka se hýbe hned; jinak je zajištěná a uvolní se až po vyhodnocení
+     */
+    const leverPage = window.VBStranka?.je("rovnovaha")
+      ? (() => {
+          const [count, slot] = window.VBStranka.text("vlevo", "4x3").split("x").map(Number);
+          const fixedSlot = window.VBStranka.cislo("dilek", 0);
+          return {
+            slots: 6,
+            left: { count, slot },
+            fixedSlot,
+            count: fixedSlot ? 0 : window.VBStranka.cislo("pocet", 2),
+            free: window.VBStranka.cislo("volna", 0) === 1,
+            maxCount: 6,
+          };
+        })()
+      : null;
+
+    const SLOTS = leverPage ? leverPage.slots : 10;
     const IDX = [...Array(SLOTS).keys()];
 
     /** Celková délka tyče +100 % oproti původní hodnotě (`* 2`). Další `* 1.2` = +20 % rozestup háčků (bílé tečky). */
-    const BEAM_HALF = 296 * 0.7 * 1.5 * 1.3 * 2 * 1.2;
+    const BEAM_HALF = 296 * 0.7 * 1.5 * 1.3 * 2 * 1.2 * (SLOTS / 10);
     const BEAM_TH = 75;
-    const HOLE_R = 9;
+    const HOLE_R = leverPage ? 13 : 9;
     const HOLE_DROP_HINT_DR = 8;
     /** Čísla nad dírou na tyči (stejná výška bez ohledu na závaží pod ní). */
-    const HOLE_LABEL_GAP_ABOVE = 58;
+    const HOLE_LABEL_GAP_ABOVE = leverPage ? 66 : 58;
     /** Když puštění je jen malý pohyb od sebrání → kliknutí (×), ne vrácení na háček. */
     const BEAM_DRAG_TAP_MAX_PX = 14;
-    const HOLE_LABEL_FONT = 27;
+    const HOLE_LABEL_FONT = leverPage ? 46 : 27;
     /** Maximum u vybrané díry (kurzor u tečky). */
     const HOLE_LABEL_NUM_PEAK = 66;
     /** Sousedé vlevo/vpravo od nejvýraznější díry — menší než plynulý „kopulec“. */
@@ -59,7 +81,7 @@
     const HOVER_BADGE_PLUS_ARM = 4.75;
     const HOVER_BADGE_X_EXTENT = 4.1;
     const PIVOT = { x: VIEW.W / 2, y: 168 };
-    const MAX_TILT = (60 * Math.PI) / 180;
+    const MAX_TILT = ((leverPage ? 14 : 60) * Math.PI) / 180;
 
     /** Závaží 2× oproti původní velikosti; provázky prodloužené, aby visela níž. */
     const WEIGHT_W = 70;
@@ -303,6 +325,8 @@
      * Úhel škálujeme oproti tomu — ne proti celkové hmotnosti (ta by přidávání závaží na stejné straně uměle zmenšovalo sklon).
      */
     const TAU_REF_ONE_SIDE_UNITS = (() => {
+      // Na stránce je náklon menší, ale i rozdíl jednoho dílku musí být vidět.
+      if (leverPage) return 6 * HOOK_ARM_UNIT;
       const L = zeros();
       const R = zeros();
       for (let i = 0; i < SLOTS; i += 1) R[i] = 1;
@@ -368,11 +392,11 @@
 
     /** Zámeček nad osou: zamknuto ⇒ tyč setrvá v rovnováze (θ = 0) bez ohledu na závaží. */
     const BEAM_LOCK_CX = PIVOT.x;
-    const BEAM_LOCK_CY = PIVOT.y - BEAM_TH / 2 - 102;
+    const BEAM_LOCK_CY = PIVOT.y - BEAM_TH / 2 - (leverPage ? 62 : 102);
     const BEAM_LOCK_HIT_W = 78;
     const BEAM_LOCK_HIT_H = 94;
     /** Zvětšený zámek (vizuál + hit v jeho lokálních souřadnicích). */
-    const BEAM_LOCK_UI_SCALE = 1.924;
+    const BEAM_LOCK_UI_SCALE = leverPage ? 1.4 : 1.924;
     const BEAM_LOCK_TOP_Y =
       BEAM_LOCK_CY - (BEAM_LOCK_HIT_H * BEAM_LOCK_UI_SCALE) / 2;
     /** „Páka je v rovnováze“ — nad zámkem (`dominantBaseline: bottom`). */
@@ -541,7 +565,9 @@
         >
           <title>
             ${
-              locked
+              leverPage
+                ? "Páka je zajištěná."
+                : locked
                 ? "Osa zamčena v rovnováze. Kliknutím odemknout."
                 : "Osa odemčena — páka reaguje na závaží. Kliknutím zamknout rovnováhu."
             }
@@ -1946,4 +1972,127 @@
           </main>
         </div>`;
     }
-    createRoot(document.getElementById("root")).render(html`<${LeverSimApp} />`);
+    /** Závaží jen na jednom dílku. */
+    function oneStack(slot, count) {
+      const a = zeros();
+      if (slot >= 1 && slot <= SLOTS) a[slot - 1] = count;
+      return a;
+    }
+
+    /** Závaží správného řešení, čárkovaně. */
+    function SolutionStack({ theta, slot, count }) {
+      const pieces = plumbStackCenters("right", slot - 1, count, theta);
+      return html`<g style=${{ pointerEvents: "none" }}>
+        ${pieces.map(
+          ({ cx, top }, k) => html`<rect key=${k} x=${cx - WEIGHT_W / 2 - 5} y=${top - 5} width=${WEIGHT_W + 10} height=${WEIGHT_H + 10}
+            rx=${WEIGHT_CORNER_R + 3} fill="none" stroke="#16a34a" strokeWidth=${6} strokeDasharray="14 9" />`,
+        )}
+      </g>`;
+    }
+
+    /** Stránka Vividboardu: odpovědí je plocha (závaží zavěšená vpravo). */
+    function LeverPage() {
+      const { left: fixed, fixedSlot, count: givenCount, free, maxCount } = leverPage;
+      const [slot, setSlot] = useState(fixedSlot);
+      const [count, setCount] = useState(givenCount);
+      const [done, setDone] = useState(false);
+      const [theta, setTheta] = useState(0);
+      const svgRef = useRef(null);
+      const dragging = useRef(false);
+
+      const left = oneStack(fixed.slot, fixed.count);
+      const right = oneStack(slot, count);
+      const tau = netMomentAboutPivot(left, right);
+      const balanced = Math.abs(tau) < 1e-6 * HOOK_ARM_UNIT;
+      const placed = slot > 0 && count > 0;
+      const target = free || done ? targetTheta(left, right) : 0;
+
+      useEffect(() => {
+        let id;
+        const loop = () => {
+          setTheta((prev) => (Math.abs(target - prev) < 1e-4 ? target : prev + (target - prev) * 0.12));
+          id = requestAnimationFrame(loop);
+        };
+        id = requestAnimationFrame(loop);
+        return () => cancelAnimationFrame(id);
+      }, [target]);
+
+      useEffect(() => {
+        const dilku = slot === 1 ? "dílek" : slot < 5 ? "dílky" : "dílků";
+        window.VBStranka.stav(placed ? `vpravo ${count} závaží, ${slot} ${dilku} od osy` : null, placed && balanced);
+      }, [slot, count]);
+
+      useEffect(() => {
+        window.VBStranka.poVyhodnoceni(() => setDone(true));
+        window.VBStranka.pripraveno();
+      }, []);
+
+      const add = (n) => setCount((c) => Math.max(0, Math.min(maxCount, c + n)));
+
+      /** Nejbližší dílek vpravo podle vodorovné polohy; stačí ťuknout nad, na i pod páku. */
+      const slotAt = (e) => {
+        const p = clientToLocalSvg(e.clientX, e.clientY, svgRef.current);
+        if (!p || p.x < PIVOT.x + HOOK_ARM_UNIT * 0.4) return 0;
+        return Math.max(1, Math.min(SLOTS, Math.round((p.x - PIVOT.x) / (HOOK_ARM_UNIT * Math.cos(theta)))));
+      };
+      const onDown = (e) => {
+        const at = slotAt(e);
+        if (done || !at) return;
+        if (fixedSlot) {
+          const p = clientToLocalSvg(e.clientX, e.clientY, svgRef.current);
+          const onWeight = plumbStackCenters("right", fixedSlot - 1, count, theta).some(
+            ({ cx, cy }) => Math.abs(p.x - cx) < WEIGHT_W / 2 && Math.abs(p.y - cy) < WEIGHT_H / 2 + 3,
+          );
+          add(onWeight ? -1 : 1);
+          return;
+        }
+        dragging.current = true;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        setSlot(at);
+      };
+      const onMove = (e) => {
+        if (dragging.current && !done) setSlot((prev) => slotAt(e) || prev);
+      };
+      const onUp = () => {
+        dragging.current = false;
+      };
+
+      const moment = fixed.count * fixed.slot;
+      const solution = fixedSlot
+        ? { slot: fixedSlot, count: moment / fixedSlot }
+        : { slot: moment / givenCount, count: givenCount };
+      const openHoles = fixedSlot ? [fixedSlot] : IDX.map((i) => i + 1);
+      const reach = BEAM_HALF + 24;
+
+      return html`<div class=${done ? "lever-page je-hotovo" : "lever-page"}>
+        <svg xmlns="http://www.w3.org/2000/svg" class="stage-svg" preserveAspectRatio="xMidYMid meet"
+          viewBox=${`${PIVOT.x - reach} -58 ${2 * reach} 770`}
+          ref=${svgRef} onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onUp}>
+          <${PivotStand} />
+          <${Beam} theta=${theta} left=${left} right=${right} dropTargetHole=${null} hoverPointer=${null} />
+          ${!done &&
+          openHoles.map((n) => {
+            const p = toWorld(holeX("right", n - 1), 0, theta);
+            return html`<circle key=${n} cx=${p.x} cy=${p.y} r=${HOLE_R + 11} fill="none" stroke="#fff" strokeWidth=${5} />`;
+          })}
+          <${Stacks} theta=${theta} counts=${left} side="left" />
+          <${Stacks} theta=${theta} counts=${right} side="right" />
+          ${!fixedSlot && !slot && !done &&
+          Array.from({ length: givenCount }, (_, k) => html`<rect key=${k} x=${PIVOT.x + 250} y=${640 - k * (WEIGHT_H + 6)}
+            width=${WEIGHT_W} height=${WEIGHT_H} rx=${WEIGHT_CORNER_R} fill=${COLORS.weight} />`)}
+          ${done && !balanced && !free && html`<${SolutionStack} theta=${theta} slot=${solution.slot} count=${solution.count} />`}
+          <${HoleSlotLabels} theta=${theta} showHoleLabels=${true} hoverHint=${null} />
+          ${!free && html`<${BeamLockIcon} locked=${!done} />`}
+        </svg>
+        <div class="lever-page__bar">
+          ${done
+            ? html`<span>${balanced ? "Páka je v rovnováze." : tau > 0 ? "Převažuje pravá strana." : "Převažuje levá strana."}</span>`
+            : fixedSlot
+              ? html`<button type="button" class="vb-tl vb-tl--vedlejsi" disabled=${count <= 0} onClick=${() => add(-1)}>Ubrat</button>
+                  <button type="button" class="vb-tl vb-tl--vedlejsi" disabled=${count >= maxCount} onClick=${() => add(1)}>Přidat závaží</button>`
+              : null}
+        </div>
+      </div>`;
+    }
+
+    createRoot(document.getElementById("root")).render(leverPage ? html`<${LeverPage} />` : html`<${LeverSimApp} />`);

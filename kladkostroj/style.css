@@ -2320,3 +2320,28 @@ input {
     grid-template-columns: 1fr;
   }
 }
+
+/* Stránka Vividboardu (?stranka=sily): jen kladkostroj visící ze stropu a tlačítko Zvednout. */
+.vb-stranka .app-root { height: 100%; min-height: 0; padding: 0; overflow: hidden; background: transparent; }
+.vb-stranka .left-panel,
+.vb-stranka .workspace-hud,
+.vb-stranka .rope-end-handle { display: none !important; }
+.vb-stranka .workspace { height: 100%; min-height: 0; border-radius: 0; background: transparent; }
+.vb-stranka #stage { pointer-events: none; border-top: 0; }
+.vb-stranka #stage::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: #c7cfdf; }
+.vb-stranka .winch svg { width: calc(122px * var(--pulley-scale)); }
+.vb-stranka .winch-hub { fill: #fff; }
+.vb-stranka .readout-pill,
+.vb-stranka .weight-label { min-width: 0; min-height: 28px; padding: 0 9px; font-size: 16px; }
+.vb-stranka .winch-rope-length,
+.vb-stranka .weight-lift-dim-label { display: none; }
+.vb-stranka .weight .weight-label { left: calc(100% + 24px) !important; }
+.vb-stranka .vb-lista { width: max-content; }
+.page-lengths:empty { display: none; }
+.page-lengths { white-space: pre; color: #4e5871; font-size: 16px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.vb-stranka .vb-lista.je-vedle { flex-direction: column; align-items: flex-end; }
+.page-force {
+  position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%);
+  background: #ede9fe; border-color: #7c3aed; color: #5b21b6;
+}
+.vb-stranka .vb-lista.je-vedle { left: auto; right: 16px; transform: none; }

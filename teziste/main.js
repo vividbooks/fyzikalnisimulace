@@ -20,6 +20,7 @@
   const HOLE_CLICK_MOVE = 10;
   const MIN_SHAPE_AREA = 900;
   const VERTEX_LIMIT = { min: -60, max: 380 };
+  const onPage = Boolean(window.VBStranka?.je("odhad"));
 
   function circlePath(cx, cy, r) {
     return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0`;
@@ -2165,14 +2166,19 @@
     if (state.cmVisible) {
       const actual = localToWorld(centroid.x, centroid.y);
       const actualView = worldToView(actual.x, actual.y);
-      guessLayer.append(createCross(actualView.x, actualView.y, "cm-cross", "#22c55e"));
+      guessLayer.append(createCross(actualView.x, actualView.y, "cm-cross", "#22c55e", onPage ? 18 : 12));
+      if (onPage) {
+        // Popisek na opačnou stranu, než je křížek žáka.
+        const aside = state.guessResult && state.guessResult.guessX > actual.x ? -103 : 0;
+        guessLayer.append(createGuessLabel(actualView.x + aside, actualView.y, "Těžiště", "#ffffff", "#15803d"));
+      }
     }
 
     if (showGuess) {
       const guess = state.guessResult;
       const guessView = worldToView(guess.guessX, guess.guessY);
       const guessInk = contrastInk(colorBehindWorld(guess.guessX, guess.guessY));
-      guessLayer.append(createCross(guessView.x, guessView.y, "guess-cross", guessInk));
+      guessLayer.append(createCross(guessView.x, guessView.y, "guess-cross", guessInk, onPage ? 16 : 12));
     }
   }
 
@@ -2302,6 +2308,7 @@
       Math.min(state.width / SVG_W, state.height / SVG_H) * 0.88;
     state.worldX = (state.width - SVG_W * state.worldScale) / 2;
     state.worldY = (state.height - SVG_H * state.worldScale) / 2;
+    if (onPage) fitShapeToPage();
 
     worldGroup.setAttribute(
       "transform",
@@ -2725,6 +2732,135 @@
     new ResizeObserver(() => layout()).observe(workspace);
   }
 
+  /** Rozměry natočeného útvaru na stránce Vividboardu (bez posunu tx, ty). */
+  function pageShapeBox() {
+    if (currentShape.kind === "circle") {
+      const c = rotatePoint(currentShape.cx * SHAPE_SCALE, currentShape.cy * SHAPE_SCALE, state.angle);
+      const r = currentShape.r * SHAPE_SCALE;
+      return { minX: c.x - r, maxX: c.x + r, minY: c.y - r, maxY: c.y + r };
+    }
+    return boundsOf(
+      VERTICES.map(([x, y]) => {
+        const p = rotatePoint(x * SHAPE_SCALE, y * SHAPE_SCALE, state.angle);
+        return [p.x, p.y];
+      })
+    );
+  }
+
+  /** Útvar co největší doprostřed plochy, natočený jako v galerii. */
+  function fitShapeToPage() {
+    if (!state.placed) placeFreeCenter();
+    const box = pageShapeBox();
+    const pad = 28;
+    state.worldScale = Math.min(
+      (state.width - 2 * pad) / (box.maxX - box.minX),
+      (state.height - 2 * pad) / (box.maxY - box.minY)
+    );
+    state.worldX = state.width / 2 - (state.tx + (box.minX + box.maxX) / 2) * state.worldScale;
+    state.worldY = state.height / 2 - (state.ty + (box.minY + box.maxY) / 2) * state.worldScale;
+  }
+
+  /**
+   * Stránka Vividboardu (?stranka=odhad&utvar=podkova): žák umístí křížek tam, kde má útvar těžiště.
+   * Odpovědí je plocha; skutečné těžiště se ukáže až po vyhodnocení.
+   */
+  function startPage() {
+    const shape = SHAPES.find((item) => item.id === VBStranka.text("utvar", "utvar")) || SHAPES[0];
+    shape.liveHoles = []; // bez otvorů na zavěšení je těžiště přesně těžiště obrysu
+    applyShape(shape.id);
+    dismissSceneHint();
+    resetToDefault();
+    setTool("guess-cm");
+    layout();
+
+    // Uznává se odchylka do 5 % úhlopříčky útvaru: na počítači asi 40 px, na telefonu asi 20 px.
+    const tolerance = referenceGuessDistance() * 0.12;
+    let grab = null;
+    let locked = false;
+    // Křížek čeká v rohu; dokud s ním žák nehne, není co odevzdat.
+    const park = () => {
+      state.guessResult = {
+        guessX: (34 - state.worldX) / state.worldScale,
+        guessY: (state.height - 34 - state.worldY) / state.worldScale,
+      };
+    };
+    let parked = true;
+    park();
+    new ResizeObserver(() => parked && park()).observe(workspace);
+    const place = (x, y) => {
+      state.guessResult = { guessX: x, guessY: y };
+      updateGuessVisuals();
+      const actual = localToWorld(centroid.x, centroid.y);
+      const box = pageShapeBox();
+      const share = (value, from, to) => Math.round((100 * (value - from)) / (to - from));
+      VBStranka.stav(
+        `křížek ${share(x - state.tx, box.minX, box.maxX)} % zleva a ${share(y - state.ty, box.minY, box.maxY)} % shora`,
+        Math.hypot(x - actual.x, y - actual.y) <= tolerance
+      );
+    };
+    const move = (event) => {
+      const rect = scene.getBoundingClientRect();
+      const inset = 14;
+      const x = Math.min(rect.width - inset, Math.max(inset, event.clientX - rect.left + grab.x));
+      const y = Math.min(rect.height - inset, Math.max(inset, event.clientY - rect.top + grab.y));
+      place((x - state.worldX) / state.worldScale, (y - state.worldY) / state.worldScale);
+    };
+    scene.addEventListener(
+      "pointerdown",
+      (event) => {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        if (locked || grab) return;
+        parked = false;
+        capturePointer(scene, event);
+        const rect = scene.getBoundingClientRect();
+        const at = state.guessResult && worldToView(state.guessResult.guessX, state.guessResult.guessY);
+        const dx = at ? at.x - (event.clientX - rect.left) : Infinity;
+        const dy = at ? at.y - (event.clientY - rect.top) : Infinity;
+        // Kdo chytí křížek, posouvá ho i s odstupem, aby ho prst nezakrýval; klepnutí ho přenese pod prst.
+        const near = Math.hypot(dx, dy) <= 32;
+        grab = { id: event.pointerId, x: near ? dx : 0, y: near ? dy : 0, fromX: event.clientX, fromY: event.clientY, moved: !near };
+        if (!near) move(event);
+      },
+      true
+    );
+    scene.addEventListener(
+      "pointermove",
+      (event) => {
+        event.stopImmediatePropagation();
+        if (grab?.id !== event.pointerId || locked) return;
+        if (Math.hypot(event.clientX - grab.fromX, event.clientY - grab.fromY) > 5) grab.moved = true;
+        if (grab.moved) move(event);
+      },
+      true
+    );
+    ["pointerup", "pointercancel"].forEach((type) =>
+      scene.addEventListener(
+        type,
+        (event) => {
+          event.stopImmediatePropagation();
+          if (grab?.id !== event.pointerId) return;
+          if (!grab.moved && !locked && type === "pointerup") {
+            grab.x = 0;
+            grab.y = 0;
+            move(event);
+          }
+          grab = null;
+        },
+        true
+      )
+    );
+    VBStranka.poVyhodnoceni(() => {
+      locked = true;
+      scene.classList.add("je-hotovo");
+      state.cmVisible = true;
+      updateGuessVisuals();
+    });
+    VBStranka.pripraveno();
+  }
+
+  if (onPage) startPage();
+  else {
   buildShapePicker();
   rebuildDragHandle();
   applyShape("utvar");
@@ -2732,5 +2868,6 @@
   syncSceneHint();
   layout();
   startGuessTask();
+  }
   requestAnimationFrame(step);
 })();

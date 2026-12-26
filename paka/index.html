@@ -7,6 +7,7 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>Páka — simulace</title>
+    <script src="../shared/sim-stranka.js"></script>
     <style>
       @font-face {
         font-family: "Fenomen Sans";
@@ -647,12 +648,19 @@
       .clear-weights-btn:active {
         transform: translateY(1px);
       }
+
+      /* Stránka Vividboardu (?stranka=rovnovaha): jen páka a závaží. */
+      .vb-stranka #root { height: 100%; min-height: 0; }
+      .lever-page { position: relative; display: flex; flex-direction: column; height: 100%; color: #4e5871; }
+      .lever-page .stage-svg { flex: 1 1 0; min-height: 0; height: auto; background: transparent; cursor: pointer; }
+      .lever-page.je-hotovo .stage-svg { cursor: default; }
+      .lever-page__bar { flex: 0 0 auto; display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px 12px; font-size: 18px; }
     </style>
   </head>
   <body>
     <div id="root" role="presentation" aria-label="Simulace páky"></div>
     <script src="../shared/sim-ukol.js"></script>
-    <script type="module" src="./lever-app.js"></script>
+    <script type="module" src="./lever-app.js?v=stranka-1"></script>
     <script src="../shared/sim-qr.js"></script>
 </body>
 </html>

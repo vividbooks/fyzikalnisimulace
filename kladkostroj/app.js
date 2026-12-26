@@ -145,8 +145,10 @@
   let winchSeq = 0;
 
   const WEIGHT_SVG = `<svg width="280" height="269" viewBox="0 0 280 269" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="138" cy="50" r="45" stroke="#858585" stroke-width="10"/><path d="M267.34 269H12.3699C6.00343 269 1.2579 263.13 2.59185 256.905L43.3061 66.9047C44.2941 62.294 48.3688 59 53.0842 59H222.101C226.732 59 230.757 62.1791 231.829 66.6838L277.068 256.684C278.564 262.968 273.799 269 267.34 269Z" fill="#858585"/></svg>`;
-  const WEIGHT_LABEL_TEXT = "10 kg";
-  const WEIGHT_DISPLAY_KG = 10;
+  /** Stránka Vividboardu (?stranka=sily&scena=volna&kg=40): jedno závaží o zadané hmotnosti. */
+  const onPage = Boolean(window.VBStranka?.je("sily"));
+  const WEIGHT_DISPLAY_KG = onPage ? window.VBStranka.cislo("kg", 10) : 10;
+  const WEIGHT_LABEL_TEXT = `${WEIGHT_DISPLAY_KG} kg`;
 
   function weightInnerHtml() {
     return `${WEIGHT_SVG}<span class="weight-label" aria-hidden="true">${WEIGHT_LABEL_TEXT}</span>`;
@@ -224,12 +226,14 @@
   /** Konvence: tíha jednoho závaží = 100 N. */
   const WEIGHT_FORCE_N = 100;
   /** Naviják táhne max. 150 N. */
-  const WINCH_MAX_FORCE_N = 150;
+  const WINCH_MAX_FORCE_N = onPage ? 1e6 : 150;
   const WEIGHT_FORCE = WEIGHT_MASS * GRAVITY;
   const WINCH_MAX_FORCE =
     (WINCH_MAX_FORCE_N / WEIGHT_FORCE_N) * WEIGHT_FORCE;
   /** Rychlost navíjení (zkrácení lana) v px/s. */
   const WINCH_REEL_SPEED = 90;
+  /** Zmenšení scény na stránce Vividboardu; délky a rychlost navíjení se měří v původní velikosti. */
+  let pageFactor = 1;
   /** 10 px scény ≈ 1 cm namotaného lana. */
   const ROPE_PX_PER_CM = 10;
   /** Otáčení bubnu při navíjení (stupně / s). */
@@ -369,7 +373,7 @@
   /** @type {string | null} */
   let selectedPulleyId = null;
   const PULLEY_CLICK_MOVE_PX = 6;
-  const PULLEY_SCALE_MIN = 0.4;
+  const PULLEY_SCALE_MIN = window.VBStranka?.aktivni ? 0.15 : 0.4;
   const PULLEY_SCALE_MAX = 1;
   /** Globální měřítko kladek, závaží a lana na ploše. */
   let globalStageScale = 0.9;
@@ -5790,7 +5794,7 @@
   }
 
   function formatLengthCm(px) {
-    const cm = Math.round(Math.abs(Number(px) || 0) / ROPE_PX_PER_CM);
+    const cm = Math.round(Math.abs(Number(px) || 0) / pageFactor / ROPE_PX_PER_CM);
     return `${cm < 0 ? 0 : cm} cm`;
   }
 
@@ -5989,6 +5993,7 @@
           : null;
       if (
         !running ||
+        onPage ||
         isDocked(winch.el) ||
         isStockTemplate(winch.el) ||
         !constraint
@@ -6439,7 +6444,7 @@
         const prevLen = rope.sim.restLength;
         rope.sim.restLength = Math.max(
           minLen,
-          prevLen - WINCH_REEL_SPEED * dt
+          prevLen - WINCH_REEL_SPEED * pageFactor * dt
         );
         winch.woundLengthPx =
           (winch.woundLengthPx || 0) + (prevLen - rope.sim.restLength);
@@ -6532,7 +6537,7 @@
         let ds = Math.abs(dStart) >= Math.abs(dEnd) ? dStart : dEnd;
         if (Math.abs(ds) < 1e-3 && dt > 0) {
           if (startWinch?.winding || endWinch?.winding) {
-            ds = WINCH_REEL_SPEED * dt;
+            ds = WINCH_REEL_SPEED * pageFactor * dt;
           } else {
             const startW = weightOnRopeEnd(rope, "start");
             const endW = weightOnRopeEnd(rope, "end");
@@ -11411,9 +11416,8 @@
    * Zmenší celou scénu ke stropu a ke střední ose. Je to podobnost, takže
    * úhly lan — a tím i velikosti sil — zůstanou stejné.
    */
-  function shrinkQuizScene(scene, factor) {
-    const cx = stageSize().width / 2;
-    const sx = (value) => cx + (value - cx) * factor;
+  function shrinkQuizScene(scene, factor, from = stageSize().width / 2, to = from) {
+    const sx = (value) => to + (value - from) * factor;
     const sy = (value) => value * factor;
     const movePx = (item) => {
       item.left = `${sx(parseFloat(item.left) || 0)}px`;
@@ -11445,6 +11449,112 @@
       }
     }
     scene.globalStageScale = (scene.globalStageScale || 0.9) * factor;
+  }
+
+  /** Kolik úseků lana nese závaží (kladky i lano bereme jako nehmotné). */
+  const PAGE_STRANDS = {
+    pevna: 1,
+    volna: 2,
+    kladkostroj1: 2,
+    kladkostroj2: 2,
+    kladkostroj3: 4,
+    kladkostroj4: 4,
+    kladkostroj6: 8,
+  };
+
+  /**
+   * Stránka Vividboardu: jeden kladkostroj co největší. Žák ho může zvednout a porovnat délku
+   * navinutého lana se zdvihem; sílu navijáku se dozví až po vyhodnocení.
+   */
+  function startPage() {
+    const id = PAGE_STRANDS[window.VBStranka.text("scena", "volna")] ? window.VBStranka.text("scena", "volna") : "volna";
+    let evaluated = false;
+    appMode = "gallery";
+    dismissSceneHint();
+
+    const bar = document.createElement("div");
+    bar.className = "vb-lista";
+    const lift = document.createElement("button");
+    lift.type = "button";
+    lift.className = "vb-tl vb-tl--vedlejsi";
+    // Naměřené délky stojí u tlačítka: u navijáku a závaží by se na telefonu ořízly a překrývaly.
+    const lengths = document.createElement("div");
+    lengths.className = "page-lengths";
+    bar.append(lengths, lift);
+    stage.parentElement.append(bar);
+
+    const showForce = () => {
+      const winch = winches[0];
+      if (!winch) return;
+      const pill = document.createElement("div");
+      pill.className = "readout-pill page-force";
+      const force = (WEIGHT_DISPLAY_KG * 10) / PAGE_STRANDS[id];
+      pill.textContent = evaluated ? `${String(force).replace(".", ",")} N` : "? N";
+      winch.el.append(pill);
+    };
+
+    const load = () => {
+      const { width, height } = stageSize();
+      if (width < 40 || height < 40) return;
+      setShowLengths(false);
+      resetEditorState();
+      const source = PRESET_EXPORTS[id].scene;
+      const num = (value) => parseFloat(value) || 0;
+      const ropeX = source.ropes.flatMap((rope) => rope.points.map((p) => p.x));
+      const left = Math.min(...source.winches.map((w) => num(w.left)), ...ropeX);
+      const right = Math.max(...ropeX, ...source.weights.map((w) => num(w.left) + 75));
+      const beside = width > 1.3 * height;
+      bar.classList.toggle("je-vedle", beside);
+      // Dole zbývá místo na štítek pod navijákem a na výšku i na tlačítko, vpravo na hmotnost závaží.
+      const room = { width: width - 24 - 90, height: height - (beside ? 8 : 68) };
+      const weightBottom = Math.max(...source.weights.map((w) => num(w.top) + 72));
+      const winchBottom = Math.max(...source.winches.map((w) => num(w.top) + 110));
+      const factor = Math.min(
+        1 / source.globalStageScale,
+        room.width / (right - left),
+        room.height / weightBottom,
+        (room.height - 34) / winchBottom
+      );
+      const scene = cloneJson(source);
+      for (const rope of scene.ropes) rope.d = "";
+      shrinkQuizScene(scene, factor, left, 12 + (room.width - (right - left) * factor) / 2);
+      pageFactor = factor;
+      historySuspended = true;
+      restoreScene(scene, { preserveWraps: true });
+      historySuspended = false;
+      showForce();
+      lengths.textContent = "";
+      lift.textContent = "Zvednout";
+    };
+
+    lift.addEventListener("click", () => {
+      if (showLengths) {
+        load();
+        return;
+      }
+      setShowLengths(true);
+      setTool("run");
+      lift.textContent = "Vrátit dolů";
+      // Zastaví se sama na 32 cm lana: zdvih pak vyjde na celé centimetry (32, 16, 8 nebo 4).
+      const watch = () => {
+        if (!running) return;
+        const rope = formatWoundRopeLength(winches[0]?.woundLengthPx || 0);
+        const rise = measureLayer?.querySelector(".weight-lift-dim-label")?.textContent || "0 cm";
+        lengths.textContent = `Lano: ${rope}\nZávaží výš: ${rise}`;
+        if ((winches[0]?.woundLengthPx || 0) >= 32 * ROPE_PX_PER_CM * pageFactor) setTool("move");
+        else requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
+    new ResizeObserver(load).observe(stage);
+    window.VBStranka.poVyhodnoceni(() => {
+      evaluated = true;
+      load();
+    });
+    requestAnimationFrame(() => {
+      load();
+      window.VBStranka.pripraveno();
+    });
   }
 
   /** Zátěž kvízu — závaží uvázané k lanu nebo nasazené na hák volné kladky. */
@@ -11696,6 +11806,10 @@
       return;
     }
     galleryBooted = true;
+    if (onPage) {
+      startPage();
+      return;
+    }
     enterGallery("kladkostroj2");
     // Kvíz potřebuje nejdřív postavenou scénu galerie (měřítko plochy, lana).
     if (quizTask) {

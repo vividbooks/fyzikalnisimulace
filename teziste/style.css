@@ -1084,3 +1084,18 @@ input {
     padding: 10px 18px;
   }
 }
+
+/* Stránka Vividboardu (?stranka=odhad): jen útvar a křížek, který žák umístí. */
+.vb-stranka .app-root { height: 100%; min-height: 0; padding: 0; background: transparent; }
+.vb-stranka .left-panel,
+.vb-stranka .workspace-hud,
+.vb-stranka .guess-feedback,
+.vb-stranka #hook,
+.vb-stranka #hook-over,
+.vb-stranka .drag-handle { display: none !important; }
+.vb-stranka .workspace { min-height: 0; height: 100%; margin: 0; border-radius: 0; background: transparent; }
+.vb-stranka .scene { cursor: var(--guess-cursor); touch-action: none; }
+.vb-stranka .scene.je-hotovo { cursor: default; }
+.vb-stranka .guess-layer line:nth-child(-n + 2) { stroke-width: 7; }
+.vb-stranka .guess-layer line:nth-child(n + 3) { stroke-width: 3.5; }
+.vb-stranka .cm-cross line:nth-child(n + 3) { stroke: #16a34a; }
